@@ -1,0 +1,93 @@
+# 3D Scene Documentation
+
+This project renders an interactive 3D outdoor scene using WebGL. The scene depicts an open green field with a central wooden pole surrounded by a circle of elevated white rectangular panels mounted on wooden support posts.
+
+---
+
+## 1. Scene Overview & Layout
+
+- **Environment**: A vast outdoor grass terrain under a clear sky blue background (`rgb(0.53, 0.81, 0.92)`).
+- **Coordinate System**: Right-handed 3D Cartesian coordinates with $Y$ as the vertical up-axis ($Y = 0$ is the grass level).
+- **Center**: A wooden pole stands at the origin $(0, 0, 0)$.
+- **Ring of Panels**: 12 identical white rectangular display panels are arranged symmetrically in a 360° circle at equal radial intervals ($\Delta\theta = 30^\circ$) facing directly towards the center pole.
+
+---
+
+## 2. Objects and Specifications
+
+### 2.1 Ground Plane (Grass)
+- **Geometry**: Quad plane mesh spanning **40m × 40m** positioned at $y = 0.0\text{m}$.
+- **Material**: Procedurally generated grass texture with organic color variation and 1,500 rendered grass blade strokes, repeated 20 times across the surface.
+
+### 2.2 Center Pole
+- **Geometry**: 32-segment cylinder.
+- **Dimensions**:
+  - **Height**: 4.0m (spanning from $y = 0.0\text{m}$ to $y = 4.0\text{m}$, centered at $y = 2.0\text{m}$).
+  - **Diameter**: 20cm (Radius = 0.10m).
+- **Material**: Procedural wood grain texture with vertical grain noise and dark fibrous bark streaks.
+
+### 2.3 Wooden Base Box (Center Pole Base)
+- **Geometry**: 32-segment cylinder (pie-like cylindrical form).
+- **Dimensions**:
+  - **Height**: 40cm (0.40m, spanning from $y = 0.0\text{m}$ to $y = 0.40\text{m}$, centered at $y = 0.20\text{m}$).
+  - **Radius**: 1.2m (Diameter = 2.4m) around the center pole.
+- **Placement**: Placed on the grass at the origin $(0, 0, 0)$ enclosing the base of the center pole.
+- **Material**: Procedural wood grain texture matching the center pole.
+
+### 2.4 Surrounding White Rectangular Panels
+- **Quantity**: 12 panels.
+- **Geometry**: 3D box mesh.
+- **Dimensions**:
+  - **Width**: 1.8m
+  - **Height**: 1.8m (vertical orientation)
+  - **Thickness / Depth**: 20cm (0.20m)
+- **Placement & Distance**:
+  - Arranged at angles $\theta_i = i \times \frac{2\pi}{12}$ for $i = 0, 1, \dots, 11$.
+  - **Front Face Distance**: Exactly **10.0m** from the center pole (box center is at radius $10.10\text{m}$).
+  - **Elevation**: Lifted **30cm (0.30m)** above the grass.
+  - **Vertical Bounds**: Bottom edge at $y = 0.30\text{m}$, top edge at $y = 2.10\text{m}$, center at $y = 1.20\text{m}$.
+- **Orientation**: Rotated facing inward toward the center pole.
+- **Material**: Matte white procedural texture (`#f5f5f7`).
+
+### 2.5 Mounting Support Poles
+- **Quantity**: 24 poles (2 support poles per panel, attached to the left and right sides).
+- **Geometry**: 24-segment cylinder.
+- **Dimensions**:
+  - **Height**: 2.20m (spanning from $y = -0.10\text{m}$ to $y = 2.10\text{m}$).
+  - **Diameter**: 14cm (Radius = 0.07m).
+  - **Offset**: Positioned at $\pm (\text{width}/2 + \text{radius}) = \pm 0.97\text{m}$ from panel center.
+- **Ground Integration**: Poles extend **10cm into the grass** ($y = -0.10\text{m}$) and terminate flush with the panel top ($y = 2.10\text{m}$).
+- **Material**: Procedural wood texture matching the center pole.
+
+### 2.6 Center Pole Spotlight
+- **Placement**: Mounted on top of the center pole at $(0, 4.0\text{m}, 0)$.
+- **Geometry**: 3D pyramid volume with apex at the top of the pole and foot (base) directed towards Panel 1.
+- **Optical & Angular Specifications**:
+  - **Foot Aspect Ratio**: 4:3 (width : height).
+  - **Diagonal Field of View (FOV)**: 80° ($\theta_{\text{diag}} = 80^\circ$).
+  - **Direction & Aim**: Pointed towards Panel 1 and tilted downwards by an additional 20° ($+20^\circ$ pitch angle offset).
+- **Material & Appearance**: 50% transparent light blue-ish color with alpha blending (`rgba(135, 206, 250, 0.5)`).
+
+---
+
+## 3. Lighting & Shading
+
+- **Shading Model**: Diffuse Lambertian reflection with normal matrix transformations in the vertex shader.
+- **Ambient Lighting**: Soft daylight tint `vec3(0.35, 0.38, 0.40)`.
+- **Directional Light**: Warm sun vector normalized from `(0.6, 1.0, 0.5)` with color `vec3(1.0, 0.98, 0.90)`.
+
+---
+
+## 4. Camera & Interactive Controls
+
+The scene features an orbit camera with full manual mouse interaction:
+
+- **Look / Orbit (Rotate)**:
+  - **Action**: Hold **Left Mouse Button** and drag.
+  - **Effect**: Rotates the camera viewpoint around the look-at target.
+- **Pan**:
+  - **Action**: Hold **Right Mouse Button**, **Middle Mouse Button**, or **Shift / Ctrl / Cmd + Left Mouse Button** and drag.
+  - **Effect**: Translates the camera and look-at target along the view plane.
+- **Zoom**:
+  - **Action**: Scroll the **Mouse Wheel**.
+  - **Effect**: Zooms in or out with smooth exponential scaling (clamped between 0.5m and 100.0m).
