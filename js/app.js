@@ -618,6 +618,14 @@ window.addEventListener('DOMContentLoaded', () => {
     };
   }
 
+  function deleteMeshBuffers(gl, mesh) {
+    if (!mesh) return;
+    if (mesh.position) gl.deleteBuffer(mesh.position);
+    if (mesh.normal) gl.deleteBuffer(mesh.normal);
+    if (mesh.texCoord) gl.deleteBuffer(mesh.texCoord);
+    if (mesh.indices) gl.deleteBuffer(mesh.indices);
+  }
+
   // Center pole: 4m high, 20cm diameter -> radius = 0.1m (10cm), height = 4.0m
   const poleRadius = 0.1;
   const poleHeight = 4.0;
@@ -656,28 +664,41 @@ window.addEventListener('DOMContentLoaded', () => {
   const mountPoleMesh = createCylinder(mountPoleRadius, mountPoleHeight, 24);
   const mountPoleOffsetX = rectWidth / 2 + mountPoleRadius;
 
-  // Spotlight mounted on top of center pole, pointing towards panel 1 with a 20 degree downward tilt
+  // Spotlight mounted on top of center pole, pointing towards panel 1
   // Center pole height = 4.0m -> tip/apex at (0, 4.0, 0)
-  // Panel 1 front face center at (0, 1.20, 10.0) -> dy = -2.8m, dz = 10.0m
   const spotlightAspectRatio = 4 / 3;
   const spotlightDiagonalFov = 80; // degrees
   const spotlightNumHorizontal = 48; // 48 horizontal rectangular beams
   const spotlightNumVertical = 32; // 32 vertical rectangular beams
-  const spotlightDistance = 11.0; // beam length adjusted to 11m
-  const panel1DeltaY = rectCenterY - poleHeight; // 1.20 - 4.0 = -2.8m
-  const panel1DeltaZ = frontFaceDistance; // 10.0m
-  const spotlightTiltDownOffset = (20 * Math.PI) / 180; // tilted down by 20 degrees
-  const spotlightPitchAngle = Math.atan2(-panel1DeltaY, panel1DeltaZ) + spotlightTiltDownOffset; // pitch down towards panel 1 + 20 deg tilt down
+  let spotlightDistance = 11.0; // beam length adjusted to 11m
+  let spotlightAngleDeg = -35.0; // 0 deg = horizontal, -80 deg = down, +80 deg = up
 
-  const spotlightBeams = createSpotlightBeams(
+  let spotlightBeams = createSpotlightBeams(
     spotlightAspectRatio,
     spotlightDiagonalFov,
     spotlightDistance,
     spotlightNumHorizontal,
     spotlightNumVertical,
     poleHeight,
-    spotlightPitchAngle
+    (-spotlightAngleDeg * Math.PI) / 180
   );
+
+  function updateSpotlightBeams() {
+    if (spotlightBeams) {
+      deleteMeshBuffers(gl, spotlightBeams.blueMesh);
+      deleteMeshBuffers(gl, spotlightBeams.silverMesh);
+    }
+    const pitchRad = (-spotlightAngleDeg * Math.PI) / 180;
+    spotlightBeams = createSpotlightBeams(
+      spotlightAspectRatio,
+      spotlightDiagonalFov,
+      spotlightDistance,
+      spotlightNumHorizontal,
+      spotlightNumVertical,
+      poleHeight,
+      pitchRad
+    );
+  }
   // Transparent light blue-ish texture (20% color, 80% transparency: RGBA: 135, 206, 250, 51)
   const spotlightBlueTexture = createSolidColorTexture(gl, 135, 206, 250, 51);
   // Transparent silver-ish texture (20% color, 80% transparency: RGBA: 192, 192, 192, 51)
@@ -997,6 +1018,45 @@ window.addEventListener('DOMContentLoaded', () => {
     distance = Math.max(minDistance, Math.min(maxDistance, distance));
   }, { passive: false });
 
+  // Interactive UI controls
+  const controlsPanel = document.getElementById('controls-panel');
+  if (controlsPanel) {
+    controlsPanel.addEventListener('mousedown', (e) => e.stopPropagation());
+    controlsPanel.addEventListener('mouseup', (e) => e.stopPropagation());
+    controlsPanel.addEventListener('mousemove', (e) => e.stopPropagation());
+    controlsPanel.addEventListener('pointerdown', (e) => e.stopPropagation());
+    controlsPanel.addEventListener('touchstart', (e) => e.stopPropagation());
+    controlsPanel.addEventListener('touchmove', (e) => e.stopPropagation());
+    controlsPanel.addEventListener('wheel', (e) => e.stopPropagation());
+    controlsPanel.addEventListener('contextmenu', (e) => e.stopPropagation());
+  }
+
+  const beamSlider = document.getElementById('beam-length');
+  const beamValueSpan = document.getElementById('beam-length-value');
+  if (beamSlider) {
+    beamSlider.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      if (beamValueSpan) {
+        beamValueSpan.textContent = val.toFixed(1) + ' m';
+      }
+      spotlightDistance = val;
+      updateSpotlightBeams();
+    });
+  }
+
+  const angleSlider = document.getElementById('spot-angle');
+  const angleValueSpan = document.getElementById('spot-angle-value');
+  if (angleSlider) {
+    angleSlider.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      if (angleValueSpan) {
+        angleValueSpan.textContent = val.toFixed(0) + '°';
+      }
+      spotlightAngleDeg = val;
+      updateSpotlightBeams();
+    });
+  }
+
   function render() {
     resizeCanvasToDisplaySize(canvas);
     gl.viewport(0, 0, canvas.width, canvas.height);
@@ -1074,7 +1134,7 @@ window.addEventListener('DOMContentLoaded', () => {
     // Rendered with alternating chessboard pattern and transparency (20% color, 80% transparency)
     const spotlightModelMatrix = createMat4();
     mat4Translate(spotlightModelMatrix, spotlightModelMatrix, [0.0, poleHeight, 0.0]);
-    mat4RotateX(spotlightModelMatrix, spotlightModelMatrix, spotlightPitchAngle);
+    mat4RotateX(spotlightModelMatrix, spotlightModelMatrix, (-spotlightAngleDeg * Math.PI) / 180);
 
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);

@@ -26,6 +26,22 @@
 
   <!-- Add your site or application content here -->
   <canvas id="glcanvas"></canvas>
+  <div id="controls-panel" class="controls-panel">
+    <div class="control-group">
+      <div class="control-row">
+        <label for="beam-length">Beam Length</label>
+        <span id="beam-length-value">11.0 m</span>
+      </div>
+      <input type="range" id="beam-length" min="0.5" max="11" step="0.1" value="11">
+    </div>
+    <div class="control-group">
+      <div class="control-row">
+        <label for="spot-angle">Spot Angle</label>
+        <span id="spot-angle-value">-35°</span>
+      </div>
+      <input type="range" id="spot-angle" min="-80" max="80" step="1" value="-35">
+    </div>
+  </div>
   <script src="js/app.js"></script>
 
 </body>
