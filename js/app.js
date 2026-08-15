@@ -1137,10 +1137,6 @@ window.addEventListener('DOMContentLoaded', () => {
     };
   }
 
-  function createSpotlightPyramid(aspectRatio, diagonalFovDegrees, distance, poleHeight = 4.0, pitchAngle = 0.0) {
-    return createSpotlightBeams(aspectRatio, diagonalFovDegrees, distance, 48, 32, poleHeight, pitchAngle);
-  }
-
   function createMeshBuffers(gl, positions, normals, texCoords, indices) {
     const positionBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
