@@ -61,12 +61,14 @@ This project renders an interactive 3D outdoor scene using WebGL. The scene depi
 
 ### 2.6 Center Pole Spotlight
 - **Placement**: Mounted on top of the center pole at $(0, 4.0\text{m}, 0)$.
-- **Geometry**: 3D pyramid volume with apex at the top of the pole and foot (base) directed towards Panel 1.
+- **Geometry**: Composed of an array of **48 horizontal $\times$ 32 vertical individual rectangular beams** (totaling 1,536 contiguous pyramid beams) originating from the apex at the top of the pole and terminating at the base foot directed towards Panel 1. The beams tile the outer pyramid volume seamlessly with no gaps in between.
 - **Optical & Angular Specifications**:
+  - **Beam & Pyramid Length**: Adjusted to **11.0m** maximum length along the central beam axis, with all beams cut off at the grass level ($y = 0.0\text{m}$) so no beams extend below the ground.
   - **Foot Aspect Ratio**: 4:3 (width : height).
   - **Diagonal Field of View (FOV)**: 80° ($\theta_{\text{diag}} = 80^\circ$).
-  - **Direction & Aim**: Pointed towards Panel 1 and tilted downwards by an additional 20° ($+20^\circ$ pitch angle offset).
-- **Material & Appearance**: 50% transparent light blue-ish color with alpha blending (`rgba(135, 206, 250, 0.5)`).
+  - **Array Grid**: 48 columns $\times$ 32 rows of rectangular beams.
+  - **Direction & Aim**: Pointed towards Panel 1 and tilted downwards by an additional 20° ($+20^\circ$ pitch angle offset, resulting in an overall pitch/tilt angle of $\approx 35.64^\circ$).
+- **Material & Appearance**: Alternating chessboard pattern with 20% color opacity (80% transparency, alpha = 0.20) using alternating light blue-ish (`rgba(135, 206, 250, 0.20)`) and silver-ish (`rgba(192, 192, 192, 0.20)`) colors with alpha blending.
 
 ---
 

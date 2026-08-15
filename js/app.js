@@ -415,7 +415,15 @@ window.addEventListener('DOMContentLoaded', () => {
     return createMeshBuffers(gl, positions, normals, texCoords, indices);
   }
 
-  function createSpotlightPyramid(aspectRatio, diagonalFovDegrees, distance) {
+  function createSpotlightBeams(
+    aspectRatio,
+    diagonalFovDegrees,
+    distance,
+    numHorizontal = 48,
+    numVertical = 32,
+    poleHeight = 4.0,
+    pitchAngle = 0.0
+  ) {
     const diagFovRad = (diagonalFovDegrees * Math.PI) / 180;
     const halfDiagAngle = diagFovRad / 2;
     const halfDiag = distance * Math.tan(halfDiagAngle);
@@ -430,83 +438,158 @@ window.addEventListener('DOMContentLoaded', () => {
     const h = halfHeight;
     const d = distance;
 
-    // Side face normal vectors (outward-facing)
-    // Top face (Apex, TL, TR): normal in (0, y, z) plane
-    const topNormal = [0, d, -h];
-    let len = Math.hypot(...topNormal);
-    topNormal[0] /= len; topNormal[1] /= len; topNormal[2] /= len;
+    const nx = numHorizontal;
+    const ny = numVertical;
+    const dx = (2 * w) / nx;
+    const dy = (2 * h) / ny;
 
-    // Bottom face (Apex, BR, BL): normal in (0, y, z) plane
-    const botNormal = [0, -d, -h];
-    len = Math.hypot(...botNormal);
-    botNormal[0] /= len; botNormal[1] /= len; botNormal[2] /= len;
+    const sinPitch = Math.sin(pitchAngle);
+    const cosPitch = Math.cos(pitchAngle);
 
-    // Right face (Apex, TR, BR): normal in (x, 0, z) plane
-    const rightNormal = [d, 0, -w];
-    len = Math.hypot(...rightNormal);
-    rightNormal[0] /= len; rightNormal[1] /= len; rightNormal[2] /= len;
+    // Function to calculate ray distance cut off at the grass plane (Y_world = 0)
+    function getBeamDistance(y) {
+      const denom = sinPitch - (y / d) * cosPitch;
+      if (denom > 0) {
+        const tGround = poleHeight / denom;
+        return Math.min(d, tGround);
+      }
+      return d;
+    }
 
-    // Left face (Apex, BL, TL): normal in (x, 0, z) plane
-    const leftNormal = [-d, 0, -w];
-    len = Math.hypot(...leftNormal);
-    leftNormal[0] /= len; leftNormal[1] /= len; leftNormal[2] /= len;
+    const bluePositions = [];
+    const blueNormals = [];
+    const blueTexCoords = [];
+    const blueIndices = [];
 
-    // Base face normal (pointing along +Z)
-    const baseNormal = [0, 0, 1];
+    const silverPositions = [];
+    const silverNormals = [];
+    const silverTexCoords = [];
+    const silverIndices = [];
 
-    const positions = [
-      // Top face (Apex, TL, TR)
-      0, 0, 0,   -w, h, d,   w, h, d,
-      // Bottom face (Apex, BR, BL)
-      0, 0, 0,    w, -h, d,  -w, -h, d,
-      // Right face (Apex, TR, BR)
-      0, 0, 0,    w, h, d,    w, -h, d,
-      // Left face (Apex, BL, TL)
-      0, 0, 0,   -w, -h, d,  -w, h, d,
-      // Base quad (BL, BR, TR, TL)
-      -w, -h, d,   w, -h, d,   w, h, d,   -w, h, d,
-    ];
+    let blueVertexCount = 0;
+    let silverVertexCount = 0;
 
-    const normals = [
-      // Top face
-      ...topNormal, ...topNormal, ...topNormal,
-      // Bottom face
-      ...botNormal, ...botNormal, ...botNormal,
-      // Right face
-      ...rightNormal, ...rightNormal, ...rightNormal,
-      // Left face
-      ...leftNormal, ...leftNormal, ...leftNormal,
-      // Base face
-      ...baseNormal, ...baseNormal, ...baseNormal, ...baseNormal,
-    ];
+    for (let j = 0; j < ny; j++) {
+      const y0 = -h + j * dy;
+      const y1 = -h + (j + 1) * dy;
 
-    const texCoords = [
-      // Top face
-      0.5, 0,  0, 1,  1, 1,
-      // Bottom face
-      0.5, 0,  0, 1,  1, 1,
-      // Right face
-      0.5, 0,  0, 1,  1, 1,
-      // Left face
-      0.5, 0,  0, 1,  1, 1,
-      // Base quad
-      0, 0,  1, 0,  1, 1,  0, 1,
-    ];
+      const t0 = getBeamDistance(y0);
+      const t1 = getBeamDistance(y1);
 
-    const indices = [
-      // Top
-      0, 1, 2,
-      // Bottom
-      3, 4, 5,
-      // Right
-      6, 7, 8,
-      // Left
-      9, 10, 11,
-      // Base
-      12, 13, 14,   12, 14, 15,
-    ];
+      for (let i = 0; i < nx; i++) {
+        const x0 = -w + i * dx;
+        const x1 = -w + (i + 1) * dx;
 
-    return createMeshBuffers(gl, positions, normals, texCoords, indices);
+        // 4 corner vertices at the beam end cap:
+        // TL: (x0, y1) at distance t1
+        // TR: (x1, y1) at distance t1
+        // BR: (x1, y0) at distance t0
+        // BL: (x0, y0) at distance t0
+        const tl = [t1 * (x0 / d), t1 * (y1 / d), t1];
+        const tr = [t1 * (x1 / d), t1 * (y1 / d), t1];
+        const br = [t0 * (x1 / d), t0 * (y0 / d), t0];
+        const bl = [t0 * (x0 / d), t0 * (y0 / d), t0];
+
+        // Face normal vectors for this rectangular beam pyramid
+        // Top face (Apex, TL, TR): normal in (0, d, -y1)
+        const topNormal = [0, d, -y1];
+        let len = Math.hypot(...topNormal);
+        topNormal[0] /= len; topNormal[1] /= len; topNormal[2] /= len;
+
+        // Bottom face (Apex, BR, BL): normal in (0, -d, y0)
+        const botNormal = [0, -d, y0];
+        len = Math.hypot(...botNormal);
+        botNormal[0] /= len; botNormal[1] /= len; botNormal[2] /= len;
+
+        // Right face (Apex, TR, BR): normal in (d, 0, -x1)
+        const rightNormal = [d, 0, -x1];
+        len = Math.hypot(...rightNormal);
+        rightNormal[0] /= len; rightNormal[1] /= len; rightNormal[2] /= len;
+
+        // Left face (Apex, BL, TL): normal in (-d, 0, x0)
+        const leftNormal = [-d, 0, x0];
+        len = Math.hypot(...leftNormal);
+        leftNormal[0] /= len; leftNormal[1] /= len; leftNormal[2] /= len;
+
+        // Base/end face normal (outward facing from quad BL, BR, TR, TL)
+        const baseNormal = [0, -(t1 - t0), tl[1] - bl[1]];
+        len = Math.hypot(...baseNormal);
+        if (len > 1e-6) {
+          baseNormal[0] /= len; baseNormal[1] /= len; baseNormal[2] /= len;
+        } else {
+          baseNormal[0] = 0; baseNormal[1] = 0; baseNormal[2] = 1;
+        }
+
+        const isSilver = (i + j) % 2 === 1;
+        const positions = isSilver ? silverPositions : bluePositions;
+        const normals = isSilver ? silverNormals : blueNormals;
+        const texCoords = isSilver ? silverTexCoords : blueTexCoords;
+        const indices = isSilver ? silverIndices : blueIndices;
+        const base = isSilver ? silverVertexCount : blueVertexCount;
+
+        // Positions (16 vertices per beam)
+        positions.push(
+          // Top face (Apex, TL, TR)
+          0, 0, 0,   tl[0], tl[1], tl[2],   tr[0], tr[1], tr[2],
+          // Bottom face (Apex, BR, BL)
+          0, 0, 0,   br[0], br[1], br[2],   bl[0], bl[1], bl[2],
+          // Right face (Apex, TR, BR)
+          0, 0, 0,   tr[0], tr[1], tr[2],   br[0], br[1], br[2],
+          // Left face (Apex, BL, TL)
+          0, 0, 0,   bl[0], bl[1], bl[2],   tl[0], tl[1], tl[2],
+          // Base quad (BL, BR, TR, TL)
+          bl[0], bl[1], bl[2],   br[0], br[1], br[2],   tr[0], tr[1], tr[2],   tl[0], tl[1], tl[2]
+        );
+
+        // Normals
+        normals.push(
+          ...topNormal, ...topNormal, ...topNormal,
+          ...botNormal, ...botNormal, ...botNormal,
+          ...rightNormal, ...rightNormal, ...rightNormal,
+          ...leftNormal, ...leftNormal, ...leftNormal,
+          ...baseNormal, ...baseNormal, ...baseNormal, ...baseNormal
+        );
+
+        // Tex coords
+        texCoords.push(
+          0.5, 0,  0, 1,  1, 1,
+          0.5, 0,  0, 1,  1, 1,
+          0.5, 0,  0, 1,  1, 1,
+          0.5, 0,  0, 1,  1, 1,
+          0, 0,  1, 0,  1, 1,  0, 1
+        );
+
+        // Indices
+        indices.push(
+          // Top
+          base + 0, base + 1, base + 2,
+          // Bottom
+          base + 3, base + 4, base + 5,
+          // Right
+          base + 6, base + 7, base + 8,
+          // Left
+          base + 9, base + 10, base + 11,
+          // Base quad
+          base + 12, base + 13, base + 14,
+          base + 12, base + 14, base + 15
+        );
+
+        if (isSilver) {
+          silverVertexCount += 16;
+        } else {
+          blueVertexCount += 16;
+        }
+      }
+    }
+
+    return {
+      blueMesh: createMeshBuffers(gl, bluePositions, blueNormals, blueTexCoords, blueIndices),
+      silverMesh: createMeshBuffers(gl, silverPositions, silverNormals, silverTexCoords, silverIndices),
+    };
+  }
+
+  function createSpotlightPyramid(aspectRatio, diagonalFovDegrees, distance, poleHeight = 4.0, pitchAngle = 0.0) {
+    return createSpotlightBeams(aspectRatio, diagonalFovDegrees, distance, 48, 32, poleHeight, pitchAngle);
   }
 
   function createMeshBuffers(gl, positions, normals, texCoords, indices) {
@@ -578,15 +661,27 @@ window.addEventListener('DOMContentLoaded', () => {
   // Panel 1 front face center at (0, 1.20, 10.0) -> dy = -2.8m, dz = 10.0m
   const spotlightAspectRatio = 4 / 3;
   const spotlightDiagonalFov = 80; // degrees
+  const spotlightNumHorizontal = 48; // 48 horizontal rectangular beams
+  const spotlightNumVertical = 32; // 32 vertical rectangular beams
+  const spotlightDistance = 11.0; // beam length adjusted to 11m
   const panel1DeltaY = rectCenterY - poleHeight; // 1.20 - 4.0 = -2.8m
   const panel1DeltaZ = frontFaceDistance; // 10.0m
-  const spotlightDistance = Math.hypot(panel1DeltaY, panel1DeltaZ);
   const spotlightTiltDownOffset = (20 * Math.PI) / 180; // tilted down by 20 degrees
   const spotlightPitchAngle = Math.atan2(-panel1DeltaY, panel1DeltaZ) + spotlightTiltDownOffset; // pitch down towards panel 1 + 20 deg tilt down
 
-  const spotlightMesh = createSpotlightPyramid(spotlightAspectRatio, spotlightDiagonalFov, spotlightDistance);
-  // 50% transparent light blue-ish texture (RGBA: 135, 206, 250, 128)
-  const spotlightTexture = createSolidColorTexture(gl, 135, 206, 250, 128);
+  const spotlightBeams = createSpotlightBeams(
+    spotlightAspectRatio,
+    spotlightDiagonalFov,
+    spotlightDistance,
+    spotlightNumHorizontal,
+    spotlightNumVertical,
+    poleHeight,
+    spotlightPitchAngle
+  );
+  // Transparent light blue-ish texture (20% color, 80% transparency: RGBA: 135, 206, 250, 51)
+  const spotlightBlueTexture = createSolidColorTexture(gl, 135, 206, 250, 51);
+  // Transparent silver-ish texture (20% color, 80% transparency: RGBA: 192, 192, 192, 51)
+  const spotlightSilverTexture = createSolidColorTexture(gl, 192, 192, 192, 51);
 
   // --- Matrix math helpers ---
   function createMat4() {
@@ -976,7 +1071,7 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     // 4. Draw Spotlight Pyramid on top of center pole pointing towards panel 1
-    // Rendered with transparency (50% alpha, light blue-ish)
+    // Rendered with alternating chessboard pattern and transparency (20% color, 80% transparency)
     const spotlightModelMatrix = createMat4();
     mat4Translate(spotlightModelMatrix, spotlightModelMatrix, [0.0, poleHeight, 0.0]);
     mat4RotateX(spotlightModelMatrix, spotlightModelMatrix, spotlightPitchAngle);
@@ -984,7 +1079,8 @@ window.addEventListener('DOMContentLoaded', () => {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
-    drawMesh(spotlightMesh, spotlightTexture, spotlightModelMatrix);
+    drawMesh(spotlightBeams.blueMesh, spotlightBlueTexture, spotlightModelMatrix);
+    drawMesh(spotlightBeams.silverMesh, spotlightSilverTexture, spotlightModelMatrix);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
 
