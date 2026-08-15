@@ -45,6 +45,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     void main(void) {
       highp vec4 texelColor = texture2D(uSampler, vTextureCoord);
+      if (texelColor.a < 0.05) discard;
       gl_FragColor = vec4(texelColor.rgb * vLighting, texelColor.a);
     }
   `;
@@ -247,6 +248,20 @@ window.addEventListener('DOMContentLoaded', () => {
     return texture;
   }
 
+  // Generate human mannequin texture (matte dark slate)
+  const humanTexture = createProceduralTexture(gl, 256, 256, (ctx, width, height) => {
+    ctx.fillStyle = '#2d3238';
+    ctx.fillRect(0, 0, width, height);
+
+    // Subtle fabric / surface micro-texture
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+    for (let i = 0; i < 400; i++) {
+      const rx = Math.random() * width;
+      const ry = Math.random() * height;
+      ctx.fillRect(rx, ry, 2, 2);
+    }
+  });
+
   // --- Geometry Generators ---
   function createCylinder(radius, height, segments) {
     const positions = [];
@@ -350,6 +365,174 @@ window.addEventListener('DOMContentLoaded', () => {
       0, 2, 1,
       0, 3, 2,
     ];
+    return createMeshBuffers(gl, positions, normals, texCoords, indices);
+  }
+
+  // Create 3D volumetric humanoid mesh (1.7m tall standing from y = 0 to y = 1.7m)
+  function createVolumetricHumanMesh(gl) {
+    const positions = [];
+    const normals = [];
+    const texCoords = [];
+    const indices = [];
+
+    function addEllipsoid(cx, cy, cz, rx, ry, rz, latBands = 14, lonBands = 18) {
+      const baseIndex = positions.length / 3;
+      for (let lat = 0; lat <= latBands; lat++) {
+        const theta = (lat * Math.PI) / latBands;
+        const sinTheta = Math.sin(theta);
+        const cosTheta = Math.cos(theta);
+
+        for (let lon = 0; lon <= lonBands; lon++) {
+          const phi = (lon * 2 * Math.PI) / lonBands;
+          const sinPhi = Math.sin(phi);
+          const cosPhi = Math.cos(phi);
+
+          const nx = cosPhi * sinTheta;
+          const ny = cosTheta;
+          const nz = sinPhi * sinTheta;
+
+          const x = cx + rx * nx;
+          const y = cy + ry * ny;
+          const z = cz + rz * nz;
+
+          // Surface normal for ellipsoid
+          const unx = nx / rx;
+          const uny = ny / ry;
+          const unz = nz / rz;
+          const nlen = Math.hypot(unx, uny, unz) || 1.0;
+
+          positions.push(x, y, z);
+          normals.push(unx / nlen, uny / nlen, unz / nlen);
+          texCoords.push(lon / lonBands, lat / latBands);
+        }
+      }
+
+      const ringCount = lonBands + 1;
+      for (let lat = 0; lat < latBands; lat++) {
+        for (let lon = 0; lon < lonBands; lon++) {
+          const first = baseIndex + lat * ringCount + lon;
+          const second = first + ringCount;
+
+          indices.push(first, second, first + 1);
+          indices.push(second, second + 1, first + 1);
+        }
+      }
+    }
+
+    function addSegment(x1, y1, z1, x2, y2, z2, r1, r2, segments = 16) {
+      const baseIndex = positions.length / 3;
+      const dx = x2 - x1, dy = y2 - y1, dz = z2 - z1;
+      const len = Math.hypot(dx, dy, dz);
+      if (len < 1e-5) return;
+      const dir = [dx / len, dy / len, dz / len];
+
+      const up = Math.abs(dir[1]) < 0.99 ? [0, 1, 0] : [1, 0, 0];
+      const uVec = [
+        dir[1] * up[2] - dir[2] * up[1],
+        dir[2] * up[0] - dir[0] * up[2],
+        dir[0] * up[1] - dir[1] * up[0]
+      ];
+      const uLen = Math.hypot(uVec[0], uVec[1], uVec[2]);
+      uVec[0] /= uLen; uVec[1] /= uLen; uVec[2] /= uLen;
+
+      const vVec = [
+        dir[1] * uVec[2] - dir[2] * uVec[1],
+        dir[2] * uVec[0] - dir[0] * uVec[2],
+        dir[0] * uVec[1] - dir[1] * uVec[0]
+      ];
+
+      const dr = r1 - r2;
+      const sideAngle = Math.atan2(dr, len);
+      const cosSide = Math.cos(sideAngle);
+      const sinSide = Math.sin(sideAngle);
+
+      for (let i = 0; i <= 1; i++) {
+        const t = i;
+        const cx = x1 + t * dx;
+        const cy = y1 + t * dy;
+        const cz = z1 + t * dz;
+        const r = (1 - t) * r1 + t * r2;
+
+        for (let s = 0; s <= segments; s++) {
+          const phi = (s / segments) * 2 * Math.PI;
+          const cosP = Math.cos(phi);
+          const sinP = Math.sin(phi);
+
+          const rxLocal = cosP * uVec[0] + sinP * vVec[0];
+          const ryLocal = cosP * uVec[1] + sinP * vVec[1];
+          const rzLocal = cosP * uVec[2] + sinP * vVec[2];
+
+          positions.push(
+            cx + r * rxLocal,
+            cy + r * ryLocal,
+            cz + r * rzLocal
+          );
+
+          normals.push(
+            cosSide * rxLocal + sinSide * dir[0],
+            cosSide * ryLocal + sinSide * dir[1],
+            cosSide * rzLocal + sinSide * dir[2]
+          );
+
+          texCoords.push(s / segments, t);
+        }
+      }
+
+      const ringCount = segments + 1;
+      for (let s = 0; s < segments; s++) {
+        const i0 = baseIndex + s;
+        const i1 = baseIndex + s + 1;
+        const i2 = baseIndex + ringCount + s;
+        const i3 = baseIndex + ringCount + s + 1;
+
+        indices.push(i0, i2, i1);
+        indices.push(i1, i2, i3);
+      }
+    }
+
+    // 1. Head & Face (Top at y = 1.70m)
+    addEllipsoid(0, 1.585, 0, 0.085, 0.115, 0.098, 16, 20); // Head Cranium (1.585 + 0.115 = 1.700m)
+    addEllipsoid(0, 1.565, 0.095, 0.016, 0.024, 0.02, 8, 10); // Nose
+    addEllipsoid(0, 1.505, 0.060, 0.040, 0.028, 0.045, 10, 12); // Chin / Jaw
+
+    // 2. Neck
+    addSegment(0, 1.44, 0, 0, 1.50, 0, 0.052, 0.048, 14);
+
+    // 3. Torso (Chest, Midsection, Pelvis)
+    addEllipsoid(0, 1.34, 0, 0.18, 0.12, 0.115, 14, 18); // Chest / Upper torso
+    addEllipsoid(0, 1.16, 0, 0.15, 0.11, 0.100, 14, 18); // Midsection / Waist
+    addEllipsoid(0, 0.98, 0, 0.165, 0.10, 0.110, 14, 18); // Pelvis / Hips
+
+    // 4. Arms & Hands
+    for (const side of [-1, 1]) {
+      // Shoulder joint
+      addEllipsoid(side * 0.20, 1.39, 0, 0.052, 0.052, 0.052, 10, 12);
+      // Upper arm
+      addSegment(side * 0.20, 1.39, 0, side * 0.22, 1.13, 0, 0.048, 0.040, 12);
+      // Elbow joint
+      addEllipsoid(side * 0.22, 1.13, 0, 0.042, 0.042, 0.042, 10, 12);
+      // Forearm
+      addSegment(side * 0.22, 1.13, 0, side * 0.23, 0.86, 0.02, 0.040, 0.034, 12);
+      // Wrist & Hand
+      addEllipsoid(side * 0.23, 0.80, 0.03, 0.025, 0.055, 0.035, 10, 12);
+    }
+
+    // 5. Legs & Feet (Ground at y = 0.00m)
+    for (const side of [-1, 1]) {
+      // Hip joint
+      addEllipsoid(side * 0.10, 0.92, 0, 0.070, 0.070, 0.070, 12, 14);
+      // Thigh (Upper leg)
+      addSegment(side * 0.10, 0.92, 0, side * 0.105, 0.50, 0, 0.075, 0.055, 14);
+      // Knee joint
+      addEllipsoid(side * 0.105, 0.50, 0.005, 0.055, 0.055, 0.055, 12, 14);
+      // Calf / Shin (Lower leg)
+      addSegment(side * 0.105, 0.50, 0, side * 0.105, 0.10, 0, 0.055, 0.042, 14);
+      // Ankle joint
+      addEllipsoid(side * 0.105, 0.10, 0, 0.042, 0.042, 0.042, 10, 12);
+      // Foot (0.04 - 0.04 = 0.00m on ground, extending forward +Z)
+      addEllipsoid(side * 0.105, 0.04, 0.045, 0.042, 0.040, 0.105, 12, 14);
+    }
+
     return createMeshBuffers(gl, positions, normals, texCoords, indices);
   }
 
@@ -640,6 +823,13 @@ window.addEventListener('DOMContentLoaded', () => {
   // Grass plane: 40m x 40m
   const grassMesh = createPlane(40.0, 20.0);
 
+  // Volumetric Human Model: base height 1.7m standing from y = 0 to y = 1.7m
+  const humanMesh = createVolumetricHumanMesh(gl);
+  let human1Distance = 5.0; // Distance between human 1 and center pole (allowed: 1.5m to 9.5m, default 5m)
+  let human1Height = 1.67; // Height of human 1 (allowed: 1.3m to 2.0m, default 1.67m)
+  let human2Distance = 4.0; // Distance between human 2 and center pole (allowed: 1.5m to 9.5m, default 4m)
+  let human2Height = 1.70; // Height of human 2 (allowed: 1.3m to 2.0m, default 1.7m)
+
   // 12 white rectangles: 1.8m x 1.8m (vertical), 20cm (0.2m) thickness, lifted 30cm (0.3m) above grass
   // Grass is at y = 0, so bottom is at y = 0.30m, top at y = 2.10m -> center y = 1.20m
   const rectWidth = 1.8;
@@ -699,10 +889,21 @@ window.addEventListener('DOMContentLoaded', () => {
       pitchRad
     );
   }
-  // Transparent light blue-ish texture (20% color, 80% transparency: RGBA: 135, 206, 250, 51)
-  const spotlightBlueTexture = createSolidColorTexture(gl, 135, 206, 250, 51);
-  // Transparent silver-ish texture (20% color, 80% transparency: RGBA: 192, 192, 192, 51)
-  const spotlightSilverTexture = createSolidColorTexture(gl, 192, 192, 192, 51);
+  // Transparent light blue-ish and silver-ish textures for beams
+  let spotlightTransparencyPercent = 80;
+  let spotlightBlueTexture = null;
+  let spotlightSilverTexture = null;
+
+  function updateSpotlightTextures() {
+    if (spotlightBlueTexture) gl.deleteTexture(spotlightBlueTexture);
+    if (spotlightSilverTexture) gl.deleteTexture(spotlightSilverTexture);
+
+    const alpha = Math.round(255 * (1 - spotlightTransparencyPercent / 100));
+    spotlightBlueTexture = createSolidColorTexture(gl, 135, 206, 250, alpha);
+    spotlightSilverTexture = createSolidColorTexture(gl, 192, 192, 192, alpha);
+  }
+
+  updateSpotlightTextures();
 
   // --- Matrix math helpers ---
   function createMat4() {
@@ -845,6 +1046,29 @@ window.addEventListener('DOMContentLoaded', () => {
     out[9] = a21 * c - a11 * s;
     out[10] = a22 * c - a12 * s;
     out[11] = a23 * c - a13 * s;
+    return out;
+  }
+
+  function mat4Scale(out, a, v) {
+    const x = v[0], y = v[1], z = v[2];
+    out[0] = a[0] * x;
+    out[1] = a[1] * x;
+    out[2] = a[2] * x;
+    out[3] = a[3] * x;
+    out[4] = a[4] * y;
+    out[5] = a[5] * y;
+    out[6] = a[6] * y;
+    out[7] = a[7] * y;
+    out[8] = a[8] * z;
+    out[9] = a[9] * z;
+    out[10] = a[10] * z;
+    out[11] = a[11] * z;
+    if (a !== out) {
+      out[12] = a[12];
+      out[13] = a[13];
+      out[14] = a[14];
+      out[15] = a[15];
+    }
     return out;
   }
 
@@ -1057,6 +1281,67 @@ window.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  const transparencySlider = document.getElementById('beam-transparency');
+  const transparencyValueSpan = document.getElementById('beam-transparency-value');
+  if (transparencySlider) {
+    transparencySlider.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      if (transparencyValueSpan) {
+        transparencyValueSpan.textContent = val.toFixed(0) + '%';
+      }
+      spotlightTransparencyPercent = val;
+      updateSpotlightTextures();
+    });
+  }
+
+  const human1DistanceSlider = document.getElementById('human1-distance') || document.getElementById('human-distance');
+  const human1DistanceValueSpan = document.getElementById('human1-distance-value') || document.getElementById('human-distance-value');
+  if (human1DistanceSlider) {
+    human1DistanceSlider.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      if (human1DistanceValueSpan) {
+        human1DistanceValueSpan.textContent = val.toFixed(1) + ' m';
+      }
+      human1Distance = val;
+    });
+  }
+
+  const human1HeightSlider = document.getElementById('human1-height');
+  const human1HeightValueSpan = document.getElementById('human1-height-value');
+  if (human1HeightSlider) {
+    human1HeightSlider.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      if (human1HeightValueSpan) {
+        human1HeightValueSpan.textContent = val.toFixed(2) + ' m';
+      }
+      human1Height = val;
+    });
+  }
+
+  const human2DistanceSlider = document.getElementById('human2-distance');
+  const human2DistanceValueSpan = document.getElementById('human2-distance-value');
+  if (human2DistanceSlider) {
+    human2DistanceSlider.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      if (human2DistanceValueSpan) {
+        human2DistanceValueSpan.textContent = val.toFixed(1) + ' m';
+      }
+      human2Distance = val;
+    });
+  }
+
+  const human2HeightSlider = document.getElementById('human2-height');
+  const human2HeightValueSpan = document.getElementById('human2-height-value');
+  if (human2HeightSlider) {
+    human2HeightSlider.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      if (human2HeightValueSpan) {
+        human2HeightValueSpan.textContent = val.toFixed(2) + ' m';
+      }
+      human2Height = val;
+    });
+  }
+
   function render() {
     resizeCanvasToDisplaySize(canvas);
     gl.viewport(0, 0, canvas.width, canvas.height);
@@ -1129,6 +1414,34 @@ window.addEventListener('DOMContentLoaded', () => {
         drawMesh(mountPoleMesh, woodTexture, poleModelMatrix);
       }
     }
+
+    // 3b. Draw Humans standing along the line between center pole and the wooden pole of rectangle nr. 2 towards rectangle nr. 3
+    const rect2Angle = (1 / numRectangles) * 2 * Math.PI;
+    const rect2CenterX = Math.sin(rect2Angle) * rectCenterDistance;
+    const rect2CenterZ = Math.cos(rect2Angle) * rectCenterDistance;
+    const rect2PoleTowardsRect3X = rect2CenterX + mountPoleOffsetX * Math.cos(rect2Angle);
+    const rect2PoleTowardsRect3Z = rect2CenterZ - mountPoleOffsetX * Math.sin(rect2Angle);
+    const humanLineAngle = Math.atan2(rect2PoleTowardsRect3X, rect2PoleTowardsRect3Z);
+
+    // Human 1
+    const human1X = Math.sin(humanLineAngle) * human1Distance;
+    const human1Z = Math.cos(humanLineAngle) * human1Distance;
+    const human1Scale = human1Height / 1.7;
+    const human1ModelMatrix = createMat4();
+    mat4Translate(human1ModelMatrix, human1ModelMatrix, [human1X, 0.0, human1Z]);
+    mat4RotateY(human1ModelMatrix, human1ModelMatrix, humanLineAngle + Math.PI);
+    mat4Scale(human1ModelMatrix, human1ModelMatrix, [human1Scale, human1Scale, human1Scale]);
+    drawMesh(humanMesh, humanTexture, human1ModelMatrix);
+
+    // Human 2
+    const human2X = Math.sin(humanLineAngle) * human2Distance;
+    const human2Z = Math.cos(humanLineAngle) * human2Distance;
+    const human2Scale = human2Height / 1.7;
+    const human2ModelMatrix = createMat4();
+    mat4Translate(human2ModelMatrix, human2ModelMatrix, [human2X, 0.0, human2Z]);
+    mat4RotateY(human2ModelMatrix, human2ModelMatrix, humanLineAngle + Math.PI);
+    mat4Scale(human2ModelMatrix, human2ModelMatrix, [human2Scale, human2Scale, human2Scale]);
+    drawMesh(humanMesh, humanTexture, human2ModelMatrix);
 
     // 4. Draw Spotlight Pyramid on top of center pole pointing towards panel 1
     // Rendered with alternating chessboard pattern and transparency (20% color, 80% transparency)
