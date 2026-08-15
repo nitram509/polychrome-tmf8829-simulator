@@ -148,6 +148,16 @@ html, body {
   accent-color: #4a90e2;
 }
 
+.controls-panel input[type="checkbox"] {
+  cursor: pointer;
+  accent-color: #4a90e2;
+  margin: 0;
+}
+
+.controls-panel .control-group:last-child .control-row:last-child {
+  margin-bottom: 0;
+}
+
 /* ==========================================================================
    Helper classes
    ========================================================================== */

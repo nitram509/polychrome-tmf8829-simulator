@@ -797,6 +797,40 @@ window.addEventListener('DOMContentLoaded', () => {
     return createMeshBuffers(gl, positions, normals, texCoords, indices);
   }
 
+  function addSphereGeometry(positions, normals, texCoords, indices, cx, cy, cz, radius = 0.05, latBands = 8, lonBands = 10) {
+    const baseIndex = positions.length / 3;
+    for (let lat = 0; lat <= latBands; lat++) {
+      const theta = (lat * Math.PI) / latBands;
+      const sinTheta = Math.sin(theta);
+      const cosTheta = Math.cos(theta);
+
+      for (let lon = 0; lon <= lonBands; lon++) {
+        const phi = (lon * 2 * Math.PI) / lonBands;
+        const sinPhi = Math.sin(phi);
+        const cosPhi = Math.cos(phi);
+
+        const nx = cosPhi * sinTheta;
+        const ny = cosTheta;
+        const nz = sinPhi * sinTheta;
+
+        positions.push(cx + radius * nx, cy + radius * ny, cz + radius * nz);
+        normals.push(nx, ny, nz);
+        texCoords.push(lon / lonBands, lat / latBands);
+      }
+    }
+
+    const ringCount = lonBands + 1;
+    for (let lat = 0; lat < latBands; lat++) {
+      for (let lon = 0; lon < lonBands; lon++) {
+        const first = baseIndex + lat * ringCount + lon;
+        const second = first + ringCount;
+
+        indices.push(first, second, first + 1);
+        indices.push(second, second + 1, first + 1);
+      }
+    }
+  }
+
   function createSpotlightBeams(
     aspectRatio,
     diagonalFovDegrees,
@@ -831,10 +865,11 @@ window.addEventListener('DOMContentLoaded', () => {
     const sinYaw = Math.sin(yawAngle);
     const cosYaw = Math.cos(yawAngle);
 
-    // Function to calculate ray distance cut off at the grass plane (Y_world = 0)
-    // and at the front face of any rectangle (1.8m x 1.8m, front face at distance 10.0m, lifted 0.30m above grass)
-    function getBeamDistance(x, y) {
+    // Function to calculate ray distance cut off at the grass plane (Y_world = 0),
+    // front face of any rectangle, and humans 3D surfaces.
+    function getBeamRayHit(x, y) {
       let minT = d;
+      let isHumanHit = false;
 
       // Pitched direction
       const vx_p = x / d;
@@ -847,7 +882,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const vz_w = -vx_p * sinYaw + vz_p * cosYaw;
 
       // Grass plane cutoff (y_world = 0)
-      const denomGround = -vy_w; // sinPitch - (y / d) * cosPitch
+      const denomGround = -vy_w;
       if (denomGround > 1e-6) {
         const tGround = poleHeight / denomGround;
         if (tGround > 0 && tGround < minT) {
@@ -905,15 +940,31 @@ window.addEventListener('DOMContentLoaded', () => {
           },
         ];
 
+        let closestHumanT = null;
         for (const h of humans) {
           const tHuman = intersectRayHuman(O_world, V_world, h.x, h.z, h.scale, humanLineAngle);
-          if (tHuman !== null && tHuman > 0 && tHuman < minT) {
-            minT = tHuman;
+          if (tHuman !== null && tHuman > 0) {
+            if (closestHumanT === null || tHuman < closestHumanT) {
+              closestHumanT = tHuman;
+            }
           }
+        }
+
+        if (closestHumanT !== null && closestHumanT < minT) {
+          minT = closestHumanT;
+          isHumanHit = true;
         }
       }
 
-      return minT;
+      return {
+        t: minT,
+        isHumanHit,
+        hitPos: isHumanHit ? [minT * vx_w, poleHeight + minT * vy_w, minT * vz_w] : null,
+      };
+    }
+
+    function getBeamDistance(x, y) {
+      return getBeamRayHit(x, y).t;
     }
 
     const bluePositions = [];
@@ -925,6 +976,11 @@ window.addEventListener('DOMContentLoaded', () => {
     const silverNormals = [];
     const silverTexCoords = [];
     const silverIndices = [];
+
+    const redDotPositions = [];
+    const redDotNormals = [];
+    const redDotTexCoords = [];
+    const redDotIndices = [];
 
     let blueVertexCount = 0;
     let silverVertexCount = 0;
@@ -941,6 +997,26 @@ window.addEventListener('DOMContentLoaded', () => {
         const t_tr = getBeamDistance(x1, y1);
         const t_br = getBeamDistance(x1, y0);
         const t_bl = getBeamDistance(x0, y0);
+
+        // Check if the center of this beam hits a human surface
+        const xc = (x0 + x1) / 2;
+        const yc = (y0 + y1) / 2;
+        const centerHit = getBeamRayHit(xc, yc);
+        if (centerHit.isHumanHit && centerHit.hitPos) {
+          // Add 10cm diameter (0.05m radius) sphere at hit point
+          addSphereGeometry(
+            redDotPositions,
+            redDotNormals,
+            redDotTexCoords,
+            redDotIndices,
+            centerHit.hitPos[0],
+            centerHit.hitPos[1],
+            centerHit.hitPos[2],
+            0.05,
+            8,
+            10
+          );
+        }
 
         // 4 corner vertices at the beam end cap:
         // TL: (x0, y1) at distance t_tl
@@ -1050,9 +1126,14 @@ window.addEventListener('DOMContentLoaded', () => {
       }
     }
 
+    const redDotsMesh = redDotPositions.length > 0
+      ? createMeshBuffers(gl, redDotPositions, redDotNormals, redDotTexCoords, redDotIndices)
+      : null;
+
     return {
       blueMesh: createMeshBuffers(gl, bluePositions, blueNormals, blueTexCoords, blueIndices),
       silverMesh: createMeshBuffers(gl, silverPositions, silverNormals, silverTexCoords, silverIndices),
+      redDotsMesh,
     };
   }
 
@@ -1172,6 +1253,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (spotlightBeams) {
       deleteMeshBuffers(gl, spotlightBeams.blueMesh);
       deleteMeshBuffers(gl, spotlightBeams.silverMesh);
+      deleteMeshBuffers(gl, spotlightBeams.redDotsMesh);
     }
     const pitchRad = (-spotlightAngleDeg * Math.PI) / 180;
     const yawRad = (-spotlightRotationDeg * Math.PI) / 180;
@@ -1190,6 +1272,8 @@ window.addEventListener('DOMContentLoaded', () => {
   let spotlightTransparencyPercent = 80;
   let spotlightBlueTexture = null;
   let spotlightSilverTexture = null;
+  const redDotTexture = createSolidColorTexture(gl, 255, 0, 0, 255);
+  let showRedMarkers = true;
 
   function updateSpotlightTextures() {
     if (spotlightBlueTexture) gl.deleteTexture(spotlightBlueTexture);
@@ -1656,6 +1740,13 @@ window.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  const showMarkersCheckbox = document.getElementById('show-markers');
+  if (showMarkersCheckbox) {
+    showMarkersCheckbox.addEventListener('change', (e) => {
+      showRedMarkers = e.target.checked;
+    });
+  }
+
   function render() {
     resizeCanvasToDisplaySize(canvas);
     gl.viewport(0, 0, canvas.width, canvas.height);
@@ -1749,6 +1840,12 @@ window.addEventListener('DOMContentLoaded', () => {
     mat4RotateY(human2ModelMatrix, human2ModelMatrix, humanLineAngle + Math.PI);
     mat4Scale(human2ModelMatrix, human2ModelMatrix, [human2Scale, human2Scale, human2Scale]);
     drawMesh(humanMesh, humanTexture, human2ModelMatrix);
+
+    // 3c. Draw red dots at beam hit locations on humans (diameter 10cm)
+    if (showRedMarkers && spotlightBeams && spotlightBeams.redDotsMesh && spotlightBeams.redDotsMesh.numElements > 0) {
+      const redDotsModelMatrix = createMat4();
+      drawMesh(spotlightBeams.redDotsMesh, redDotTexture, redDotsModelMatrix);
+    }
 
     // 4. Draw Spotlight Pyramid on top of center pole pointing towards panel 1
     // Rendered with alternating chessboard pattern and transparency (20% color, 80% transparency)
