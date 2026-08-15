@@ -368,6 +368,240 @@ window.addEventListener('DOMContentLoaded', () => {
     return createMeshBuffers(gl, positions, normals, texCoords, indices);
   }
 
+  // Human body primitive definitions for 3D volumetric mesh and collision ray intersection
+  const humanPrimitives = [
+    // 1. Head & Face (Top at y = 1.70m)
+    { type: 'ellipsoid', cx: 0, cy: 1.585, cz: 0, rx: 0.085, ry: 0.115, rz: 0.098, latBands: 16, lonBands: 20 },
+    { type: 'ellipsoid', cx: 0, cy: 1.565, cz: 0.095, rx: 0.016, ry: 0.024, rz: 0.02, latBands: 8, lonBands: 10 },
+    { type: 'ellipsoid', cx: 0, cy: 1.505, cz: 0.060, rx: 0.040, ry: 0.028, rz: 0.045, latBands: 10, lonBands: 12 },
+
+    // 2. Neck
+    { type: 'segment', x1: 0, y1: 1.44, z1: 0, x2: 0, y2: 1.50, z2: 0, r1: 0.052, r2: 0.048, segments: 14 },
+
+    // 3. Torso (Chest, Midsection, Pelvis)
+    { type: 'ellipsoid', cx: 0, cy: 1.34, cz: 0, rx: 0.18, ry: 0.12, rz: 0.115, latBands: 14, lonBands: 18 },
+    { type: 'ellipsoid', cx: 0, cy: 1.16, cz: 0, rx: 0.15, ry: 0.11, rz: 0.100, latBands: 14, lonBands: 18 },
+    { type: 'ellipsoid', cx: 0, cy: 0.98, cz: 0, rx: 0.165, ry: 0.10, rz: 0.110, latBands: 14, lonBands: 18 },
+
+    // 4. Arms & Hands (-1 and 1 for side)
+    // Left & Right Shoulder joints
+    { type: 'ellipsoid', cx: -0.20, cy: 1.39, cz: 0, rx: 0.052, ry: 0.052, rz: 0.052, latBands: 10, lonBands: 12 },
+    { type: 'ellipsoid', cx: 0.20, cy: 1.39, cz: 0, rx: 0.052, ry: 0.052, rz: 0.052, latBands: 10, lonBands: 12 },
+    // Left & Right Upper arms
+    { type: 'segment', x1: -0.20, y1: 1.39, z1: 0, x2: -0.22, y2: 1.13, z2: 0, r1: 0.048, r2: 0.040, segments: 12 },
+    { type: 'segment', x1: 0.20, y1: 1.39, z1: 0, x2: 0.22, y2: 1.13, z2: 0, r1: 0.048, r2: 0.040, segments: 12 },
+    // Left & Right Elbow joints
+    { type: 'ellipsoid', cx: -0.22, cy: 1.13, cz: 0, rx: 0.042, ry: 0.042, rz: 0.042, latBands: 10, lonBands: 12 },
+    { type: 'ellipsoid', cx: 0.22, cy: 1.13, cz: 0, rx: 0.042, ry: 0.042, rz: 0.042, latBands: 10, lonBands: 12 },
+    // Left & Right Forearms
+    { type: 'segment', x1: -0.22, y1: 1.13, z1: 0, x2: -0.23, y2: 0.86, z2: 0.02, r1: 0.040, r2: 0.034, segments: 12 },
+    { type: 'segment', x1: 0.22, y1: 1.13, z1: 0, x2: 0.23, y2: 0.86, z2: 0.02, r1: 0.040, r2: 0.034, segments: 12 },
+    // Left & Right Wrists & Hands
+    { type: 'ellipsoid', cx: -0.23, cy: 0.80, cz: 0.03, rx: 0.025, ry: 0.055, rz: 0.035, latBands: 10, lonBands: 12 },
+    { type: 'ellipsoid', cx: 0.23, cy: 0.80, cz: 0.03, rx: 0.025, ry: 0.055, rz: 0.035, latBands: 10, lonBands: 12 },
+
+    // 5. Legs & Feet (-1 and 1 for side)
+    // Left & Right Hip joints
+    { type: 'ellipsoid', cx: -0.10, cy: 0.92, cz: 0, rx: 0.070, ry: 0.070, rz: 0.070, latBands: 12, lonBands: 14 },
+    { type: 'ellipsoid', cx: 0.10, cy: 0.92, cz: 0, rx: 0.070, ry: 0.070, rz: 0.070, latBands: 12, lonBands: 14 },
+    // Left & Right Thighs (Upper legs)
+    { type: 'segment', x1: -0.10, y1: 0.92, z1: 0, x2: -0.105, y2: 0.50, z2: 0, r1: 0.075, r2: 0.055, segments: 14 },
+    { type: 'segment', x1: 0.10, y1: 0.92, z1: 0, x2: 0.105, y2: 0.50, z2: 0, r1: 0.075, r2: 0.055, segments: 14 },
+    // Left & Right Knee joints
+    { type: 'ellipsoid', cx: -0.105, cy: 0.50, cz: 0.005, rx: 0.055, ry: 0.055, rz: 0.055, latBands: 12, lonBands: 14 },
+    { type: 'ellipsoid', cx: 0.105, cy: 0.50, cz: 0.005, rx: 0.055, ry: 0.055, rz: 0.055, latBands: 12, lonBands: 14 },
+    // Left & Right Calves / Shins (Lower legs)
+    { type: 'segment', x1: -0.105, y1: 0.50, z1: 0, x2: -0.105, y2: 0.10, z2: 0, r1: 0.055, r2: 0.042, segments: 14 },
+    { type: 'segment', x1: 0.105, y1: 0.50, z1: 0, x2: 0.105, y2: 0.10, z2: 0, r1: 0.055, r2: 0.042, segments: 14 },
+    // Left & Right Ankle joints
+    { type: 'ellipsoid', cx: -0.105, cy: 0.10, cz: 0, rx: 0.042, ry: 0.042, rz: 0.042, latBands: 10, lonBands: 12 },
+    { type: 'ellipsoid', cx: 0.105, cy: 0.10, cz: 0, rx: 0.042, ry: 0.042, rz: 0.042, latBands: 10, lonBands: 12 },
+    // Left & Right Feet
+    { type: 'ellipsoid', cx: -0.105, cy: 0.04, cz: 0.045, rx: 0.042, ry: 0.040, rz: 0.105, latBands: 12, lonBands: 14 },
+    { type: 'ellipsoid', cx: 0.105, cy: 0.04, cz: 0.045, rx: 0.042, ry: 0.040, rz: 0.105, latBands: 12, lonBands: 14 },
+  ];
+
+  // Ray-ellipsoid intersection test
+  function intersectRayEllipsoid(O, V, p) {
+    const ox = (O[0] - p.cx) / p.rx;
+    const oy = (O[1] - p.cy) / p.ry;
+    const oz = (O[2] - p.cz) / p.rz;
+
+    const vx = V[0] / p.rx;
+    const vy = V[1] / p.ry;
+    const vz = V[2] / p.rz;
+
+    const a = vx * vx + vy * vy + vz * vz;
+    if (a < 1e-9) return null;
+
+    const b = 2 * (ox * vx + oy * vy + oz * vz);
+    const c = ox * ox + oy * oy + oz * oz - 1.0;
+
+    const disc = b * b - 4 * a * c;
+    if (disc < 0) return null;
+
+    const sqrtDisc = Math.sqrt(disc);
+    const t1 = (-b - sqrtDisc) / (2 * a);
+    if (t1 > 1e-4) return t1;
+    const t2 = (-b + sqrtDisc) / (2 * a);
+    if (t2 > 1e-4) return t2;
+    return null;
+  }
+
+  // Ray-cone frustum / segment intersection test
+  function intersectRaySegment(O, V, p) {
+    const dx = p.x2 - p.x1;
+    const dy = p.y2 - p.y1;
+    const dz = p.z2 - p.z1;
+    const len = Math.hypot(dx, dy, dz);
+    if (len < 1e-5) return null;
+
+    const ax = dx / len;
+    const ay = dy / len;
+    const az = dz / len;
+
+    const dOx = O[0] - p.x1;
+    const dOy = O[1] - p.y1;
+    const dOz = O[2] - p.z1;
+
+    const uo = dOx * ax + dOy * ay + dOz * az;
+    const uv = V[0] * ax + V[1] * ay + V[2] * az;
+
+    const wx = dOx - uo * ax;
+    const wy = dOy - uo * ay;
+    const wz = dOz - uo * az;
+
+    const vpx = V[0] - uv * ax;
+    const vpy = V[1] - uv * ay;
+    const vpz = V[2] - uv * az;
+
+    const dr = (p.r2 - p.r1) / len;
+    const r0_eff = p.r1 + uo * dr;
+    const r_rate = uv * dr;
+
+    const a = (vpx * vpx + vpy * vpy + vpz * vpz) - r_rate * r_rate;
+    const b = 2 * ((wx * vpx + wy * vpy + wz * vpz) - r0_eff * r_rate);
+    const c = (wx * wx + wy * wy + wz * wz) - r0_eff * r0_eff;
+
+    let minT = Infinity;
+
+    if (Math.abs(a) > 1e-9) {
+      const disc = b * b - 4 * a * c;
+      if (disc >= 0) {
+        const sqrtDisc = Math.sqrt(disc);
+        const t1 = (-b - sqrtDisc) / (2 * a);
+        const t2 = (-b + sqrtDisc) / (2 * a);
+        for (const t of [t1, t2]) {
+          if (t > 1e-4 && t < minT) {
+            const u = uo + t * uv;
+            if (u >= 0 && u <= len) {
+              minT = t;
+            }
+          }
+        }
+      }
+    } else if (Math.abs(b) > 1e-9) {
+      const t = -c / b;
+      if (t > 1e-4 && t < minT) {
+        const u = uo + t * uv;
+        if (u >= 0 && u <= len) {
+          minT = t;
+        }
+      }
+    }
+
+    // End caps (disks)
+    if (Math.abs(uv) > 1e-6) {
+      const tCap1 = -uo / uv;
+      if (tCap1 > 1e-4 && tCap1 < minT) {
+        const cx = wx + tCap1 * vpx;
+        const cy = wy + tCap1 * vpy;
+        const cz = wz + tCap1 * vpz;
+        if (cx * cx + cy * cy + cz * cz <= p.r1 * p.r1 + 1e-6) {
+          minT = tCap1;
+        }
+      }
+      const tCap2 = (len - uo) / uv;
+      if (tCap2 > 1e-4 && tCap2 < minT) {
+        const cx = wx + tCap2 * vpx;
+        const cy = wy + tCap2 * vpy;
+        const cz = wz + tCap2 * vpz;
+        if (cx * cx + cy * cy + cz * cz <= p.r2 * p.r2 + 1e-6) {
+          minT = tCap2;
+        }
+      }
+    }
+
+    return minT < Infinity ? minT : null;
+  }
+
+  // Ray-human surface intersection test
+  function intersectRayHuman(O_world, V_world, humanX, humanZ, humanScale, lineAngle) {
+    const rotAngle = lineAngle + Math.PI;
+    const cosR = Math.cos(rotAngle);
+    const sinR = Math.sin(rotAngle);
+
+    const O_transX = O_world[0] - humanX;
+    const O_transY = O_world[1];
+    const O_transZ = O_world[2] - humanZ;
+
+    const Ox_rot = O_transX * cosR - O_transZ * sinR;
+    const Oy_rot = O_transY;
+    const Oz_rot = O_transX * sinR + O_transZ * cosR;
+
+    const Vx_rot = V_world[0] * cosR - V_world[2] * sinR;
+    const Vy_rot = V_world[1];
+    const Vz_rot = V_world[0] * sinR + V_world[2] * cosR;
+
+    const Ox = Ox_rot / humanScale;
+    const Oy = Oy_rot / humanScale;
+    const Oz = Oz_rot / humanScale;
+
+    const Vx = Vx_rot / humanScale;
+    const Vy = Vy_rot / humanScale;
+    const Vz = Vz_rot / humanScale;
+
+    const O_local = [Ox, Oy, Oz];
+    const V_local = [Vx, Vy, Vz];
+
+    // Fast AABB bounding box check in human local coordinates
+    let tmin = -Infinity, tmax = Infinity;
+    for (let dim = 0; dim < 3; dim++) {
+      const o = O_local[dim];
+      const v = V_local[dim];
+      const bmin = dim === 1 ? -0.05 : -0.4;
+      const bmax = dim === 1 ? 1.80 : 0.4;
+      if (Math.abs(v) < 1e-9) {
+        if (o < bmin || o > bmax) return null;
+      } else {
+        let t1 = (bmin - o) / v;
+        let t2 = (bmax - o) / v;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+        tmin = Math.max(tmin, t1);
+        tmax = Math.min(tmax, t2);
+        if (tmin > tmax) return null;
+      }
+    }
+    if (tmax < 1e-4) return null;
+
+    let closestHit = null;
+    for (const p of humanPrimitives) {
+      let t = null;
+      if (p.type === 'ellipsoid') {
+        t = intersectRayEllipsoid(O_local, V_local, p);
+      } else if (p.type === 'segment') {
+        t = intersectRaySegment(O_local, V_local, p);
+      }
+      if (t !== null && t > 1e-4) {
+        if (closestHit === null || t < closestHit) {
+          closestHit = t;
+        }
+      }
+    }
+
+    return closestHit;
+  }
+
   // Create 3D volumetric humanoid mesh (1.7m tall standing from y = 0 to y = 1.7m)
   function createVolumetricHumanMesh(gl) {
     const positions = [];
@@ -490,47 +724,12 @@ window.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    // 1. Head & Face (Top at y = 1.70m)
-    addEllipsoid(0, 1.585, 0, 0.085, 0.115, 0.098, 16, 20); // Head Cranium (1.585 + 0.115 = 1.700m)
-    addEllipsoid(0, 1.565, 0.095, 0.016, 0.024, 0.02, 8, 10); // Nose
-    addEllipsoid(0, 1.505, 0.060, 0.040, 0.028, 0.045, 10, 12); // Chin / Jaw
-
-    // 2. Neck
-    addSegment(0, 1.44, 0, 0, 1.50, 0, 0.052, 0.048, 14);
-
-    // 3. Torso (Chest, Midsection, Pelvis)
-    addEllipsoid(0, 1.34, 0, 0.18, 0.12, 0.115, 14, 18); // Chest / Upper torso
-    addEllipsoid(0, 1.16, 0, 0.15, 0.11, 0.100, 14, 18); // Midsection / Waist
-    addEllipsoid(0, 0.98, 0, 0.165, 0.10, 0.110, 14, 18); // Pelvis / Hips
-
-    // 4. Arms & Hands
-    for (const side of [-1, 1]) {
-      // Shoulder joint
-      addEllipsoid(side * 0.20, 1.39, 0, 0.052, 0.052, 0.052, 10, 12);
-      // Upper arm
-      addSegment(side * 0.20, 1.39, 0, side * 0.22, 1.13, 0, 0.048, 0.040, 12);
-      // Elbow joint
-      addEllipsoid(side * 0.22, 1.13, 0, 0.042, 0.042, 0.042, 10, 12);
-      // Forearm
-      addSegment(side * 0.22, 1.13, 0, side * 0.23, 0.86, 0.02, 0.040, 0.034, 12);
-      // Wrist & Hand
-      addEllipsoid(side * 0.23, 0.80, 0.03, 0.025, 0.055, 0.035, 10, 12);
-    }
-
-    // 5. Legs & Feet (Ground at y = 0.00m)
-    for (const side of [-1, 1]) {
-      // Hip joint
-      addEllipsoid(side * 0.10, 0.92, 0, 0.070, 0.070, 0.070, 12, 14);
-      // Thigh (Upper leg)
-      addSegment(side * 0.10, 0.92, 0, side * 0.105, 0.50, 0, 0.075, 0.055, 14);
-      // Knee joint
-      addEllipsoid(side * 0.105, 0.50, 0.005, 0.055, 0.055, 0.055, 12, 14);
-      // Calf / Shin (Lower leg)
-      addSegment(side * 0.105, 0.50, 0, side * 0.105, 0.10, 0, 0.055, 0.042, 14);
-      // Ankle joint
-      addEllipsoid(side * 0.105, 0.10, 0, 0.042, 0.042, 0.042, 10, 12);
-      // Foot (0.04 - 0.04 = 0.00m on ground, extending forward +Z)
-      addEllipsoid(side * 0.105, 0.04, 0.045, 0.042, 0.040, 0.105, 12, 14);
+    for (const prim of humanPrimitives) {
+      if (prim.type === 'ellipsoid') {
+        addEllipsoid(prim.cx, prim.cy, prim.cz, prim.rx, prim.ry, prim.rz, prim.latBands, prim.lonBands);
+      } else if (prim.type === 'segment') {
+        addSegment(prim.x1, prim.y1, prim.z1, prim.x2, prim.y2, prim.z2, prim.r1, prim.r2, prim.segments);
+      }
     }
 
     return createMeshBuffers(gl, positions, normals, texCoords, indices);
@@ -605,7 +804,8 @@ window.addEventListener('DOMContentLoaded', () => {
     numHorizontal = 48,
     numVertical = 32,
     poleHeight = 4.0,
-    pitchAngle = 0.0
+    pitchAngle = 0.0,
+    yawAngle = 0.0
   ) {
     const diagFovRad = (diagonalFovDegrees * Math.PI) / 180;
     const halfDiagAngle = diagFovRad / 2;
@@ -628,15 +828,92 @@ window.addEventListener('DOMContentLoaded', () => {
 
     const sinPitch = Math.sin(pitchAngle);
     const cosPitch = Math.cos(pitchAngle);
+    const sinYaw = Math.sin(yawAngle);
+    const cosYaw = Math.cos(yawAngle);
 
     // Function to calculate ray distance cut off at the grass plane (Y_world = 0)
-    function getBeamDistance(y) {
-      const denom = sinPitch - (y / d) * cosPitch;
-      if (denom > 0) {
-        const tGround = poleHeight / denom;
-        return Math.min(d, tGround);
+    // and at the front face of any rectangle (1.8m x 1.8m, front face at distance 10.0m, lifted 0.30m above grass)
+    function getBeamDistance(x, y) {
+      let minT = d;
+
+      // Pitched direction
+      const vx_p = x / d;
+      const vy_p = (y / d) * cosPitch - sinPitch;
+      const vz_p = (y / d) * sinPitch + cosPitch;
+
+      // World ray direction after Yaw rotation: Ry * [vx_p, vy_p, vz_p]
+      const vx_w = vx_p * cosYaw + vz_p * sinYaw;
+      const vy_w = vy_p;
+      const vz_w = -vx_p * sinYaw + vz_p * cosYaw;
+
+      // Grass plane cutoff (y_world = 0)
+      const denomGround = -vy_w; // sinPitch - (y / d) * cosPitch
+      if (denomGround > 1e-6) {
+        const tGround = poleHeight / denomGround;
+        if (tGround > 0 && tGround < minT) {
+          minT = tGround;
+        }
       }
-      return d;
+
+      // Rectangles front face cutoff: 12 rectangles around the center pole
+      // Rectangle dimensions: width 1.8m, height 1.8m, bottom at y=0.30m, top at y=2.10m
+      // Front face is 10.0m from pole center
+      const rectFrontDist = 10.0;
+      const rectHalfW = 0.9;
+      const rectYMin = 0.30;
+      const rectYMax = 2.10;
+      const numRects = 12;
+
+      for (let k = 0; k < numRects; k++) {
+        const angle = (k / numRects) * 2 * Math.PI;
+        const sinA = Math.sin(angle);
+        const cosA = Math.cos(angle);
+
+        // Rect front plane equation: xw * sinA + zw * cosA = rectFrontDist
+        const denomRect = vx_w * sinA + vz_w * cosA;
+        if (denomRect > 1e-6) {
+          const tRect = rectFrontDist / denomRect;
+          if (tRect > 0 && tRect < minT) {
+            const xw = tRect * vx_w;
+            const yw = poleHeight + tRect * vy_w;
+            const zw = tRect * vz_w;
+
+            // Transverse offset across rectangle face (-0.9m to +0.9m)
+            const xLocal = -xw * cosA + zw * sinA;
+            if (yw >= rectYMin && yw <= rectYMax && Math.abs(xLocal) <= rectHalfW) {
+              minT = tRect;
+            }
+          }
+        }
+      }
+
+      // Humans 3D surface cutoff
+      if (typeof humanLineAngle !== 'undefined') {
+        const O_world = [0.0, poleHeight, 0.0];
+        const V_world = [vx_w, vy_w, vz_w];
+
+        const humans = [
+          {
+            x: Math.sin(humanLineAngle) * human1Distance,
+            z: Math.cos(humanLineAngle) * human1Distance,
+            scale: human1Height / 1.7,
+          },
+          {
+            x: Math.sin(humanLineAngle) * human2Distance,
+            z: Math.cos(humanLineAngle) * human2Distance,
+            scale: human2Height / 1.7,
+          },
+        ];
+
+        for (const h of humans) {
+          const tHuman = intersectRayHuman(O_world, V_world, h.x, h.z, h.scale, humanLineAngle);
+          if (tHuman !== null && tHuman > 0 && tHuman < minT) {
+            minT = tHuman;
+          }
+        }
+      }
+
+      return minT;
     }
 
     const bluePositions = [];
@@ -656,22 +933,24 @@ window.addEventListener('DOMContentLoaded', () => {
       const y0 = -h + j * dy;
       const y1 = -h + (j + 1) * dy;
 
-      const t0 = getBeamDistance(y0);
-      const t1 = getBeamDistance(y1);
-
       for (let i = 0; i < nx; i++) {
         const x0 = -w + i * dx;
         const x1 = -w + (i + 1) * dx;
 
+        const t_tl = getBeamDistance(x0, y1);
+        const t_tr = getBeamDistance(x1, y1);
+        const t_br = getBeamDistance(x1, y0);
+        const t_bl = getBeamDistance(x0, y0);
+
         // 4 corner vertices at the beam end cap:
-        // TL: (x0, y1) at distance t1
-        // TR: (x1, y1) at distance t1
-        // BR: (x1, y0) at distance t0
-        // BL: (x0, y0) at distance t0
-        const tl = [t1 * (x0 / d), t1 * (y1 / d), t1];
-        const tr = [t1 * (x1 / d), t1 * (y1 / d), t1];
-        const br = [t0 * (x1 / d), t0 * (y0 / d), t0];
-        const bl = [t0 * (x0 / d), t0 * (y0 / d), t0];
+        // TL: (x0, y1) at distance t_tl
+        // TR: (x1, y1) at distance t_tr
+        // BR: (x1, y0) at distance t_br
+        // BL: (x0, y0) at distance t_bl
+        const tl = [t_tl * (x0 / d), t_tl * (y1 / d), t_tl];
+        const tr = [t_tr * (x1 / d), t_tr * (y1 / d), t_tr];
+        const br = [t_br * (x1 / d), t_br * (y0 / d), t_br];
+        const bl = [t_bl * (x0 / d), t_bl * (y0 / d), t_bl];
 
         // Face normal vectors for this rectangular beam pyramid
         // Top face (Apex, TL, TR): normal in (0, d, -y1)
@@ -695,7 +974,13 @@ window.addEventListener('DOMContentLoaded', () => {
         leftNormal[0] /= len; leftNormal[1] /= len; leftNormal[2] /= len;
 
         // Base/end face normal (outward facing from quad BL, BR, TR, TL)
-        const baseNormal = [0, -(t1 - t0), tl[1] - bl[1]];
+        const v1 = [tr[0] - bl[0], tr[1] - bl[1], tr[2] - bl[2]];
+        const v2 = [tl[0] - br[0], tl[1] - br[1], tl[2] - br[2]];
+        const baseNormal = [
+          v1[1] * v2[2] - v1[2] * v2[1],
+          v1[2] * v2[0] - v1[0] * v2[2],
+          v1[0] * v2[1] - v1[1] * v2[0]
+        ];
         len = Math.hypot(...baseNormal);
         if (len > 1e-6) {
           baseNormal[0] /= len; baseNormal[1] /= len; baseNormal[2] /= len;
@@ -854,6 +1139,14 @@ window.addEventListener('DOMContentLoaded', () => {
   const mountPoleMesh = createCylinder(mountPoleRadius, mountPoleHeight, 24);
   const mountPoleOffsetX = rectWidth / 2 + mountPoleRadius;
 
+  // Fictional line between the center pole and the wooden pole of rectangle nr. 2 towards rectangle nr. 3
+  const rect2Angle = (1 / numRectangles) * 2 * Math.PI;
+  const rect2CenterX = Math.sin(rect2Angle) * rectCenterDistance;
+  const rect2CenterZ = Math.cos(rect2Angle) * rectCenterDistance;
+  const rect2PoleTowardsRect3X = rect2CenterX + mountPoleOffsetX * Math.cos(rect2Angle);
+  const rect2PoleTowardsRect3Z = rect2CenterZ - mountPoleOffsetX * Math.sin(rect2Angle);
+  const humanLineAngle = Math.atan2(rect2PoleTowardsRect3X, rect2PoleTowardsRect3Z);
+
   // Spotlight mounted on top of center pole, pointing towards panel 1
   // Center pole height = 4.0m -> tip/apex at (0, 4.0, 0)
   const spotlightAspectRatio = 4 / 3;
@@ -862,6 +1155,7 @@ window.addEventListener('DOMContentLoaded', () => {
   const spotlightNumVertical = 32; // 32 vertical rectangular beams
   let spotlightDistance = 11.0; // beam length adjusted to 11m
   let spotlightAngleDeg = -35.0; // 0 deg = horizontal, -80 deg = down, +80 deg = up
+  let spotlightRotationDeg = 0.0; // 0 deg = pointing to center of rectangle 1, 0..359
 
   let spotlightBeams = createSpotlightBeams(
     spotlightAspectRatio,
@@ -870,7 +1164,8 @@ window.addEventListener('DOMContentLoaded', () => {
     spotlightNumHorizontal,
     spotlightNumVertical,
     poleHeight,
-    (-spotlightAngleDeg * Math.PI) / 180
+    (-spotlightAngleDeg * Math.PI) / 180,
+    (-spotlightRotationDeg * Math.PI) / 180
   );
 
   function updateSpotlightBeams() {
@@ -879,6 +1174,7 @@ window.addEventListener('DOMContentLoaded', () => {
       deleteMeshBuffers(gl, spotlightBeams.silverMesh);
     }
     const pitchRad = (-spotlightAngleDeg * Math.PI) / 180;
+    const yawRad = (-spotlightRotationDeg * Math.PI) / 180;
     spotlightBeams = createSpotlightBeams(
       spotlightAspectRatio,
       spotlightDiagonalFov,
@@ -886,7 +1182,8 @@ window.addEventListener('DOMContentLoaded', () => {
       spotlightNumHorizontal,
       spotlightNumVertical,
       poleHeight,
-      pitchRad
+      pitchRad,
+      yawRad
     );
   }
   // Transparent light blue-ish and silver-ish textures for beams
@@ -1281,6 +1578,19 @@ window.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  const spotRotationSlider = document.getElementById('spot-rotation');
+  const spotRotationValueSpan = document.getElementById('spot-rotation-value');
+  if (spotRotationSlider) {
+    spotRotationSlider.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      if (spotRotationValueSpan) {
+        spotRotationValueSpan.textContent = val.toFixed(0) + '°';
+      }
+      spotlightRotationDeg = val;
+      updateSpotlightBeams();
+    });
+  }
+
   const transparencySlider = document.getElementById('beam-transparency');
   const transparencyValueSpan = document.getElementById('beam-transparency-value');
   if (transparencySlider) {
@@ -1303,6 +1613,7 @@ window.addEventListener('DOMContentLoaded', () => {
         human1DistanceValueSpan.textContent = val.toFixed(1) + ' m';
       }
       human1Distance = val;
+      updateSpotlightBeams();
     });
   }
 
@@ -1315,6 +1626,7 @@ window.addEventListener('DOMContentLoaded', () => {
         human1HeightValueSpan.textContent = val.toFixed(2) + ' m';
       }
       human1Height = val;
+      updateSpotlightBeams();
     });
   }
 
@@ -1327,6 +1639,7 @@ window.addEventListener('DOMContentLoaded', () => {
         human2DistanceValueSpan.textContent = val.toFixed(1) + ' m';
       }
       human2Distance = val;
+      updateSpotlightBeams();
     });
   }
 
@@ -1339,6 +1652,7 @@ window.addEventListener('DOMContentLoaded', () => {
         human2HeightValueSpan.textContent = val.toFixed(2) + ' m';
       }
       human2Height = val;
+      updateSpotlightBeams();
     });
   }
 
@@ -1416,13 +1730,6 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     // 3b. Draw Humans standing along the line between center pole and the wooden pole of rectangle nr. 2 towards rectangle nr. 3
-    const rect2Angle = (1 / numRectangles) * 2 * Math.PI;
-    const rect2CenterX = Math.sin(rect2Angle) * rectCenterDistance;
-    const rect2CenterZ = Math.cos(rect2Angle) * rectCenterDistance;
-    const rect2PoleTowardsRect3X = rect2CenterX + mountPoleOffsetX * Math.cos(rect2Angle);
-    const rect2PoleTowardsRect3Z = rect2CenterZ - mountPoleOffsetX * Math.sin(rect2Angle);
-    const humanLineAngle = Math.atan2(rect2PoleTowardsRect3X, rect2PoleTowardsRect3Z);
-
     // Human 1
     const human1X = Math.sin(humanLineAngle) * human1Distance;
     const human1Z = Math.cos(humanLineAngle) * human1Distance;
@@ -1447,6 +1754,7 @@ window.addEventListener('DOMContentLoaded', () => {
     // Rendered with alternating chessboard pattern and transparency (20% color, 80% transparency)
     const spotlightModelMatrix = createMat4();
     mat4Translate(spotlightModelMatrix, spotlightModelMatrix, [0.0, poleHeight, 0.0]);
+    mat4RotateY(spotlightModelMatrix, spotlightModelMatrix, (-spotlightRotationDeg * Math.PI) / 180);
     mat4RotateX(spotlightModelMatrix, spotlightModelMatrix, (-spotlightAngleDeg * Math.PI) / 180);
 
     gl.enable(gl.BLEND);

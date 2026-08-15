@@ -36,17 +36,24 @@
     </div>
     <div class="control-group">
       <div class="control-row">
-        <label for="spot-angle">Spot Angle</label>
+        <label for="beam-transparency">Beam Transparency</label>
+        <span id="beam-transparency-value">80%</span>
+      </div>
+      <input type="range" id="beam-transparency" min="0" max="100" step="1" value="80">
+    </div>
+    <div class="control-group">
+      <div class="control-row">
+        <label for="spot-angle">TMF8829 Sensor Angle</label>
         <span id="spot-angle-value">-35°</span>
       </div>
       <input type="range" id="spot-angle" min="-80" max="80" step="1" value="-35">
     </div>
     <div class="control-group">
       <div class="control-row">
-        <label for="beam-transparency">Transparency</label>
-        <span id="beam-transparency-value">80%</span>
+        <label for="spot-rotation">TMF8829 Sensor Rotation</label>
+        <span id="spot-rotation-value">0°</span>
       </div>
-      <input type="range" id="beam-transparency" min="0" max="100" step="1" value="80">
+      <input type="range" id="spot-rotation" min="0" max="359" step="1" value="0">
     </div>
     <div class="control-group">
       <div class="control-row">
