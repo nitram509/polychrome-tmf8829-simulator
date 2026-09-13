@@ -43,17 +43,38 @@
     </div>
     <div class="control-group">
       <div class="control-row">
-        <label for="spot-angle">TMF8829 Sensor Angle</label>
-        <span id="spot-angle-value">-35°</span>
+        <label for="sensor-distance">TMF8829 Sensor Distance</label>
+        <span id="sensor-distance-value">5.0 m</span>
       </div>
-      <input type="range" id="spot-angle" min="-80" max="80" step="1" value="-35">
+      <input type="range" id="sensor-distance" min="0" max="10" step="0.1" value="5">
+    </div>
+    <div class="control-group">
+      <div class="control-row">
+        <label for="spot-angle">TMF8829 Sensor Angle</label>
+        <span id="spot-angle-value">-90°</span>
+      </div>
+      <input type="range" id="spot-angle" min="-120" max="120" step="1" value="-90">
+    </div>
+    <div class="control-group">
+      <div class="control-row">
+        <label for="sensor-vertical-angle">TMF8829 Sensor Vertical Angle</label>
+        <span id="sensor-vertical-angle-value">0°</span>
+      </div>
+      <input type="range" id="sensor-vertical-angle" min="-120" max="120" step="1" value="0">
     </div>
     <div class="control-group">
       <div class="control-row">
         <label for="spot-rotation">TMF8829 Sensor Rotation</label>
-        <span id="spot-rotation-value">0°</span>
+        <span id="spot-rotation-value">270°</span>
       </div>
-      <input type="range" id="spot-rotation" min="0" max="359" step="1" value="0">
+      <input type="range" id="spot-rotation" min="0" max="359" step="1" value="270">
+    </div>
+    <div class="control-group">
+      <div class="control-row">
+        <label for="sensor-vertical-rotation">TMF8829 Sensor Vertical Axis Rotation</label>
+        <span id="sensor-vertical-rotation-value">0°</span>
+      </div>
+      <input type="range" id="sensor-vertical-rotation" min="0" max="359" step="1" value="0">
     </div>
     <div class="control-group">
       <div class="control-row">

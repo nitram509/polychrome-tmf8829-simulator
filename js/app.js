@@ -837,9 +837,12 @@ window.addEventListener('DOMContentLoaded', () => {
     distance,
     numHorizontal = 48,
     numVertical = 32,
-    poleHeight = 4.0,
+    sensorX = 0.0,
+    sensorY = 5.0,
+    sensorZ = 5.0,
     pitchAngle = 0.0,
-    yawAngle = 0.0
+    yawAngle = 0.0,
+    vertAngle = 0.0
   ) {
     const diagFovRad = (diagonalFovDegrees * Math.PI) / 180;
     const halfDiagAngle = diagFovRad / 2;
@@ -864,6 +867,8 @@ window.addEventListener('DOMContentLoaded', () => {
     const cosPitch = Math.cos(pitchAngle);
     const sinYaw = Math.sin(yawAngle);
     const cosYaw = Math.cos(yawAngle);
+    const sinVert = Math.sin(vertAngle);
+    const cosVert = Math.cos(vertAngle);
 
     // Function to calculate ray distance cut off at the grass plane (Y_world = 0),
     // front face of any rectangle, and humans 3D surfaces.
@@ -871,12 +876,22 @@ window.addEventListener('DOMContentLoaded', () => {
       let minT = d;
       let isHumanHit = false;
 
-      // Pitched direction
-      const vx_p = x / d;
-      const vy_p = (y / d) * cosPitch - sinPitch;
-      const vz_p = (y / d) * sinPitch + cosPitch;
+      // 1. Ray in sensor base coordinates:
+      const vx_0 = x / d;
+      const vy_0 = y / d;
+      const vz_0 = 1.0;
 
-      // World ray direction after Yaw rotation: Ry * [vx_p, vy_p, vz_p]
+      // 2. Vertical angle rotation (around Y axis by vertAngle):
+      const vx_v = vx_0 * cosVert + vz_0 * sinVert;
+      const vy_v = vy_0;
+      const vz_v = -vx_0 * sinVert + vz_0 * cosVert;
+
+      // 3. Sensor angle / pitch rotation (around X axis by pitchAngle):
+      const vx_p = vx_v;
+      const vy_p = vy_v * cosPitch - vz_v * sinPitch;
+      const vz_p = vy_v * sinPitch + vz_v * cosPitch;
+
+      // 4. World ray direction after Yaw rotation (around Y axis by yawAngle):
       const vx_w = vx_p * cosYaw + vz_p * sinYaw;
       const vy_w = vy_p;
       const vz_w = -vx_p * sinYaw + vz_p * cosYaw;
@@ -884,7 +899,7 @@ window.addEventListener('DOMContentLoaded', () => {
       // Grass plane cutoff (y_world = 0)
       const denomGround = -vy_w;
       if (denomGround > 1e-6) {
-        const tGround = poleHeight / denomGround;
+        const tGround = sensorY / denomGround;
         if (tGround > 0 && tGround < minT) {
           minT = tGround;
         }
@@ -907,11 +922,11 @@ window.addEventListener('DOMContentLoaded', () => {
         // Rect front plane equation: xw * sinA + zw * cosA = rectFrontDist
         const denomRect = vx_w * sinA + vz_w * cosA;
         if (denomRect > 1e-6) {
-          const tRect = rectFrontDist / denomRect;
+          const tRect = (rectFrontDist - (sensorX * sinA + sensorZ * cosA)) / denomRect;
           if (tRect > 0 && tRect < minT) {
-            const xw = tRect * vx_w;
-            const yw = poleHeight + tRect * vy_w;
-            const zw = tRect * vz_w;
+            const xw = sensorX + tRect * vx_w;
+            const yw = sensorY + tRect * vy_w;
+            const zw = sensorZ + tRect * vz_w;
 
             // Transverse offset across rectangle face (-0.9m to +0.9m)
             const xLocal = -xw * cosA + zw * sinA;
@@ -924,7 +939,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
       // Humans 3D surface cutoff
       if (typeof humanLineAngle !== 'undefined') {
-        const O_world = [0.0, poleHeight, 0.0];
+        const O_world = [sensorX, sensorY, sensorZ];
         const V_world = [vx_w, vy_w, vz_w];
 
         const humans = [
@@ -959,7 +974,7 @@ window.addEventListener('DOMContentLoaded', () => {
       return {
         t: minT,
         isHumanHit,
-        hitPos: isHumanHit ? [minT * vx_w, poleHeight + minT * vy_w, minT * vz_w] : null,
+        hitPos: isHumanHit ? [sensorX + minT * vx_w, sensorY + minT * vy_w, sensorZ + minT * vz_w] : null,
       };
     }
 
@@ -1224,26 +1239,28 @@ window.addEventListener('DOMContentLoaded', () => {
   const rect2PoleTowardsRect3Z = rect2CenterZ - mountPoleOffsetX * Math.sin(rect2Angle);
   const humanLineAngle = Math.atan2(rect2PoleTowardsRect3X, rect2PoleTowardsRect3Z);
 
-  // Spotlight mounted on top of center pole, pointing towards panel 1
-  // Center pole height = 4.0m -> tip/apex at (0, 4.0, 0)
+  // TMF8829 Sensor mounted hovering in air, 5m above ground and adjustable distance (0m to 10m) from center pole towards panel 1
+  let sensorDistance = 5.0; // Distance of sensor from center pole towards panel 1 (allowed: 0.0m to 10.0m, default 5.0m)
+  let sensorPosX = -5.0;
+  let sensorPosY = 5.0;
+  let sensorPosZ = 0.0;
+
   const spotlightAspectRatio = 4 / 3;
   const spotlightDiagonalFov = 80; // degrees
   const spotlightNumHorizontal = 48; // 48 horizontal rectangular beams
   const spotlightNumVertical = 32; // 32 vertical rectangular beams
   let spotlightDistance = 11.0; // beam length adjusted to 11m
-  let spotlightAngleDeg = -35.0; // 0 deg = horizontal, -80 deg = down, +80 deg = up
-  let spotlightRotationDeg = 0.0; // 0 deg = pointing to center of rectangle 1, 0..359
+  let spotlightAngleDeg = -90.0; // 0 deg = horizontal, -90 deg = down, -120..+120
+  let sensorVerticalAngleDeg = 0.0; // Vertical angle adjustment, -120..+120
+  let spotlightRotationDeg = 270.0; // Position angle around center pole, 0..359
+  let sensorVerticalRotationDeg = 0.0; // Rotation of sensor around its vertical axis, 0..359
 
-  let spotlightBeams = createSpotlightBeams(
-    spotlightAspectRatio,
-    spotlightDiagonalFov,
-    spotlightDistance,
-    spotlightNumHorizontal,
-    spotlightNumVertical,
-    poleHeight,
-    (-spotlightAngleDeg * Math.PI) / 180,
-    (-spotlightRotationDeg * Math.PI) / 180
-  );
+  function updateSensorPosition() {
+    const poleRad = (spotlightRotationDeg * Math.PI) / 180;
+    sensorPosX = Math.sin(poleRad) * sensorDistance;
+    sensorPosY = 5.0;
+    sensorPosZ = Math.cos(poleRad) * sensorDistance;
+  }
 
   function updateSpotlightBeams() {
     if (spotlightBeams) {
@@ -1251,19 +1268,40 @@ window.addEventListener('DOMContentLoaded', () => {
       deleteMeshBuffers(gl, spotlightBeams.silverMesh);
       deleteMeshBuffers(gl, spotlightBeams.redDotsMesh);
     }
+    updateSensorPosition();
     const pitchRad = (-spotlightAngleDeg * Math.PI) / 180;
-    const yawRad = (-spotlightRotationDeg * Math.PI) / 180;
+    const vertAngleRad = (-sensorVerticalAngleDeg * Math.PI) / 180;
+    const totalYawDeg = spotlightRotationDeg + sensorVerticalRotationDeg;
+    const yawRad = (-totalYawDeg * Math.PI) / 180;
     spotlightBeams = createSpotlightBeams(
       spotlightAspectRatio,
       spotlightDiagonalFov,
       spotlightDistance,
       spotlightNumHorizontal,
       spotlightNumVertical,
-      poleHeight,
+      sensorPosX,
+      sensorPosY,
+      sensorPosZ,
       pitchRad,
-      yawRad
+      yawRad,
+      vertAngleRad
     );
   }
+
+  updateSensorPosition();
+  let spotlightBeams = createSpotlightBeams(
+    spotlightAspectRatio,
+    spotlightDiagonalFov,
+    spotlightDistance,
+    spotlightNumHorizontal,
+    spotlightNumVertical,
+    sensorPosX,
+    sensorPosY,
+    sensorPosZ,
+    (-spotlightAngleDeg * Math.PI) / 180,
+    (-(spotlightRotationDeg + sensorVerticalRotationDeg) * Math.PI) / 180,
+    (-sensorVerticalAngleDeg * Math.PI) / 180
+  );
   // Transparent light blue-ish and silver-ish textures for beams
   let spotlightTransparencyPercent = 80;
   let spotlightBlueTexture = null;
@@ -1658,6 +1696,19 @@ window.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  const sensorVerticalAngleSlider = document.getElementById('sensor-vertical-angle') || document.getElementById('spot-vertical-angle');
+  const sensorVerticalAngleValueSpan = document.getElementById('sensor-vertical-angle-value') || document.getElementById('spot-vertical-angle-value');
+  if (sensorVerticalAngleSlider) {
+    sensorVerticalAngleSlider.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      if (sensorVerticalAngleValueSpan) {
+        sensorVerticalAngleValueSpan.textContent = val.toFixed(0) + '°';
+      }
+      sensorVerticalAngleDeg = val;
+      updateSpotlightBeams();
+    });
+  }
+
   const spotRotationSlider = document.getElementById('spot-rotation');
   const spotRotationValueSpan = document.getElementById('spot-rotation-value');
   if (spotRotationSlider) {
@@ -1667,6 +1718,19 @@ window.addEventListener('DOMContentLoaded', () => {
         spotRotationValueSpan.textContent = val.toFixed(0) + '°';
       }
       spotlightRotationDeg = val;
+      updateSpotlightBeams();
+    });
+  }
+
+  const sensorVerticalRotationSlider = document.getElementById('sensor-vertical-rotation') || document.getElementById('sensor-vertical-axis-rotation') || document.getElementById('sensor-yaw') || document.getElementById('spot-vertical-rotation');
+  const sensorVerticalRotationValueSpan = document.getElementById('sensor-vertical-rotation-value') || document.getElementById('sensor-vertical-axis-rotation-value') || document.getElementById('sensor-yaw-value') || document.getElementById('spot-vertical-rotation-value');
+  if (sensorVerticalRotationSlider) {
+    sensorVerticalRotationSlider.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      if (sensorVerticalRotationValueSpan) {
+        sensorVerticalRotationValueSpan.textContent = val.toFixed(0) + '°';
+      }
+      sensorVerticalRotationDeg = val;
       updateSpotlightBeams();
     });
   }
@@ -1681,6 +1745,19 @@ window.addEventListener('DOMContentLoaded', () => {
       }
       spotlightTransparencyPercent = val;
       updateSpotlightTextures();
+    });
+  }
+
+  const sensorDistanceSlider = document.getElementById('sensor-distance');
+  const sensorDistanceValueSpan = document.getElementById('sensor-distance-value');
+  if (sensorDistanceSlider) {
+    sensorDistanceSlider.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      if (sensorDistanceValueSpan) {
+        sensorDistanceValueSpan.textContent = val.toFixed(1) + ' m';
+      }
+      sensorDistance = val;
+      updateSpotlightBeams();
     });
   }
 
@@ -1843,12 +1920,14 @@ window.addEventListener('DOMContentLoaded', () => {
       drawMesh(spotlightBeams.redDotsMesh, redDotTexture, redDotsModelMatrix);
     }
 
-    // 4. Draw Spotlight Pyramid on top of center pole pointing towards panel 1
+    // 4. Draw Spotlight Pyramid hovering in air at (sensorPosX, sensorPosY, sensorPosZ) pointing towards panel 1
     // Rendered with alternating chessboard pattern and transparency (20% color, 80% transparency)
+    const totalYawDeg = spotlightRotationDeg + sensorVerticalRotationDeg;
     const spotlightModelMatrix = createMat4();
-    mat4Translate(spotlightModelMatrix, spotlightModelMatrix, [0.0, poleHeight, 0.0]);
-    mat4RotateY(spotlightModelMatrix, spotlightModelMatrix, (-spotlightRotationDeg * Math.PI) / 180);
+    mat4Translate(spotlightModelMatrix, spotlightModelMatrix, [sensorPosX, sensorPosY, sensorPosZ]);
+    mat4RotateY(spotlightModelMatrix, spotlightModelMatrix, (-totalYawDeg * Math.PI) / 180);
     mat4RotateX(spotlightModelMatrix, spotlightModelMatrix, (-spotlightAngleDeg * Math.PI) / 180);
+    mat4RotateY(spotlightModelMatrix, spotlightModelMatrix, (-sensorVerticalAngleDeg * Math.PI) / 180);
 
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
