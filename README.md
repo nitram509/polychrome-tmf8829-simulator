@@ -63,12 +63,25 @@ This project renders an interactive 3D outdoor scene using WebGL. The scene depi
 - **Placement**: Mounted hovering in air at $(x_{\text{sensor}}, 5.0\text{m}, z_{\text{sensor}})$, 5m above the ground with adjustable distance along the axis from the center pole ($0\text{m} \le R \le 10\text{m}$, default 1.5m) and position rotation around the center pole ($0^\circ \le \theta_{\text{pole}} \le 359^\circ$, default $45^\circ$).
 - **Geometry**: Composed of an array of **48 horizontal $\times$ 32 vertical individual rectangular beams** (totaling 1,536 contiguous pyramid beams) originating from the apex at the sensor position $(x_{\text{sensor}}, 5.0\text{m}, z_{\text{sensor}})$ and directed towards Panel 1. The beams tile the outer pyramid volume seamlessly with no gaps in between.
 - **Optical & Angular Specifications**:
-  - **Beam & Pyramid Length**: Adjusted to **10.0m** maximum length along the central beam axis, with all beams cut off at the grass level ($y = 0.0\text{m}$) so no beams extend below the ground.
+  - **Beam & Pyramid Length**: Adjusted to **10.0m** maximum beam length measured individually per each beam along its ray direction, with all beams cut off at the grass level ($y = 0.0\text{m}$) so no beams extend below the ground.
   - **Foot Aspect Ratio**: 4:3 (width : height).
   - **Diagonal Field of View (FOV)**: 80° ($\theta_{\text{diag}} = 80^\circ$).
   - **Array Grid**: 48 columns $\times$ 32 rows of rectangular beams.
   - **Direction & Aim**: Pointed with adjustable sensor angle (horizontal/pitch) from $-120^\circ$ to $+120^\circ$ (default $-90^\circ$), sensor vertical angle from $-120^\circ$ to $+120^\circ$ (default $35^\circ$), orbital rotation around the center pole from $0^\circ$ to $359^\circ$ (default $45^\circ$), and rotation around its own vertical axis from $0^\circ$ to $359^\circ$ (default $175^\circ$).
 - **Material & Appearance**: Alternating chessboard pattern with 5% color opacity (95% transparency, alpha = 0.05) using alternating light blue-ish (`rgba(135, 206, 250, 0.05)`) and silver-ish (`rgba(192, 192, 192, 0.05)`) colors with alpha blending.
+
+### 2.7 TMF8829 Sensor Data Screen (Preview Image)
+- **Placement**: Pinned to the **top-left corner** of the display screen (`top: 12px`, `left: 12px`).
+- **Dimensions & Scaling**:
+  - **Screen Width**: Exactly **18% of the overall screen width** (`width: 18vw`).
+  - **Aspect Ratio**: 4:3 (`aspect-ratio: 4 / 3`).
+  - **Grid & Resolution**: 48 columns $\times$ 32 rows of discrete pixels (1 pixel per sensor beam), upscaled to display resolution using nearest-neighbor pixelated rendering (`image-rendering: pixelated`).
+- **Depth Mapping & Color Output**:
+  - Each pixel represents one of the 1,536 sensor beams ($48 \times 32$) and calculates the exact Euclidean distance from the sensor apex to the first intersected surface (grass terrain, people, display panels, support/center poles, and base boxes).
+  - **Grayscale Mapping**:
+    - **$\le 5\text{cm}$ ($0.05\text{m}$)**: Pure **white** (`rgb(255, 255, 255)`).
+    - **$\ge 11\text{m}$ ($11.0\text{m}$)**: Pure **black** (`rgb(0, 0, 0)`).
+    - **Intermediate Ranges ($0.05\text{m} < d < 11.0\text{m}$)**: Linearly interpolated grayscale intensity ($I = \text{round}\left(255 \times \frac{11.0 - d}{10.95}\right)$).
 
 ---
 
@@ -82,8 +95,9 @@ This project renders an interactive 3D outdoor scene using WebGL. The scene depi
 
 ## 4. Camera & Interactive Controls
 
-The scene features an orbit camera with full manual mouse interaction:
+The scene features an orbit camera with full manual mouse interaction and UI parameter controls:
 
+### 4.1 Camera Interaction
 - **Look / Orbit (Rotate)**:
   - **Action**: Hold **Left Mouse Button** and drag.
   - **Effect**: Rotates the camera viewpoint around the look-at target.
@@ -93,3 +107,19 @@ The scene features an orbit camera with full manual mouse interaction:
 - **Zoom**:
   - **Action**: Scroll the **Mouse Wheel**.
   - **Effect**: Zooms in or out with smooth exponential scaling (clamped between 0.5m and 100.0m).
+
+### 4.2 Interactive UI Panel & State Persistence
+- **Controls & Sliders**:
+  - **Beam Length**: Slider from 0.5m to 11.0m (default 10.0m).
+  - **Beam Transparency**: Slider from 0% to 100% (default 95%).
+  - **TMF8829 Sensor Distance**: Slider from 0.0m to 10.0m (default 1.5m).
+  - **TMF8829 Sensor Angle**: Slider from -120° to +120° (default -90°).
+  - **TMF8829 Sensor Vertical Angle**: Slider from -120° to +120° (default 35°).
+  - **TMF8829 Sensor Rotation**: Slider from 0° to 359° (default 45°).
+  - **TMF8829 Sensor Vertical Axis Rotation**: Slider from 0° to 359° (default 175°).
+  - **Human 1 & 2 Distance / Height**: Sliders for radial distances (1.5m–9.5m) and heights (1.30m–2.00m).
+  - **Show Spotlight Beams**: Checkbox to toggle the 3D rendering visibility of the sensor beams on and off (default enabled).
+  - **Red Beam Person Markers**: Checkbox to toggle red hit markers on human models (default enabled).
+- **Local Storage Persistence**:
+  - All slider values and checkbox states are saved immediately to the browser's `localStorage` whenever adjusted by the user.
+  - Saved values are automatically restored on the initial page load to provide a continuous, seamless user session.

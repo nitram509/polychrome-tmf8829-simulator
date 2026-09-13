@@ -26,6 +26,7 @@
 
   <!-- Add your site or application content here -->
   <canvas id="glcanvas"></canvas>
+  <canvas id="sensor-canvas" class="sensor-preview" width="48" height="32"></canvas>
   <div id="controls-panel" class="controls-panel">
     <div class="control-group">
       <div class="control-row">
@@ -106,7 +107,13 @@
     </div>
     <div class="control-group">
       <div class="control-row">
-        <label for="show-markers">Red Beam Markers</label>
+        <label for="show-beams">Show Spotlight Beams</label>
+        <input type="checkbox" id="show-beams" checked>
+      </div>
+    </div>
+    <div class="control-group">
+      <div class="control-row">
+        <label for="show-markers">Red Beam Person Markers</label>
         <input type="checkbox" id="show-markers" checked>
       </div>
     </div>
