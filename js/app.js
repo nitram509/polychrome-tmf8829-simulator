@@ -1240,8 +1240,8 @@ window.addEventListener('DOMContentLoaded', () => {
   const humanLineAngle = Math.atan2(rect2PoleTowardsRect3X, rect2PoleTowardsRect3Z);
 
   // TMF8829 Sensor mounted hovering in air, 5m above ground and adjustable distance (0m to 10m) from center pole towards panel 1
-  let sensorDistance = 5.0; // Distance of sensor from center pole towards panel 1 (allowed: 0.0m to 10.0m, default 5.0m)
-  let sensorPosX = -5.0;
+  let sensorDistance = 1.5; // Distance of sensor from center pole towards panel 1 (allowed: 0.0m to 10.0m, default 1.5m)
+  let sensorPosX = 0.0;
   let sensorPosY = 5.0;
   let sensorPosZ = 0.0;
 
@@ -1249,11 +1249,11 @@ window.addEventListener('DOMContentLoaded', () => {
   const spotlightDiagonalFov = 80; // degrees
   const spotlightNumHorizontal = 48; // 48 horizontal rectangular beams
   const spotlightNumVertical = 32; // 32 vertical rectangular beams
-  let spotlightDistance = 11.0; // beam length adjusted to 11m
+  let spotlightDistance = 10.0; // beam length default 10m
   let spotlightAngleDeg = -90.0; // 0 deg = horizontal, -90 deg = down, -120..+120
-  let sensorVerticalAngleDeg = 0.0; // Vertical angle adjustment, -120..+120
-  let spotlightRotationDeg = 270.0; // Position angle around center pole, 0..359
-  let sensorVerticalRotationDeg = 0.0; // Rotation of sensor around its vertical axis, 0..359
+  let sensorVerticalAngleDeg = 35.0; // Vertical angle adjustment, -120..+120
+  let spotlightRotationDeg = 45.0; // Position angle around center pole, 0..359
+  let sensorVerticalRotationDeg = 175.0; // Rotation of sensor around its vertical axis, 0..359
 
   function updateSensorPosition() {
     const poleRad = (spotlightRotationDeg * Math.PI) / 180;
@@ -1303,7 +1303,7 @@ window.addEventListener('DOMContentLoaded', () => {
     (-sensorVerticalAngleDeg * Math.PI) / 180
   );
   // Transparent light blue-ish and silver-ish textures for beams
-  let spotlightTransparencyPercent = 80;
+  let spotlightTransparencyPercent = 95;
   let spotlightBlueTexture = null;
   let spotlightSilverTexture = null;
   const redDotTexture = createSolidColorTexture(gl, 255, 0, 0, 255);
@@ -1942,3 +1942,4 @@ window.addEventListener('DOMContentLoaded', () => {
 
   requestAnimationFrame(render);
 });
+);
