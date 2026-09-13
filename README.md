@@ -47,7 +47,7 @@ This project renders an interactive 3D outdoor scene using WebGL. The scene depi
   - **Elevation**: Lifted **30cm (0.30m)** above the grass.
   - **Vertical Bounds**: Bottom edge at $y = 0.30\text{m}$, top edge at $y = 2.10\text{m}$, center at $y = 1.20\text{m}$.
 - **Orientation**: Rotated facing inward toward the center pole.
-- **Material**: Matte white procedural texture (`#f5f5f7`).
+- **Material & Numbering**: Matte white procedural texture (`#f5f5f7`) with grey numbers (1 to 12) rendered on both the inner and outer faces, properly oriented and legible when viewed from either inside or outside the circle (edges remain plain matte white).
 
 ### 2.5 Mounting Support Poles
 - **Quantity**: 24 poles (2 support poles per panel, attached to the left and right sides).

@@ -223,8 +223,8 @@ window.addEventListener('DOMContentLoaded', () => {
       ctx.fillStyle = '#f5f5f7';
       ctx.fillRect(0, 0, width, height);
 
-      // Dark, clear number in the center
-      ctx.fillStyle = '#1e2022';
+      // Grey, clear number in the center (visible on both inside and outside faces)
+      ctx.fillStyle = '#7a7e85';
       ctx.font = 'bold 240px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -843,18 +843,18 @@ window.addEventListener('DOMContentLoaded', () => {
     ];
 
     const texCoords = [
-      // Front face (+Z)
-      1, 1,  0, 1,  0, 0,  1, 0,
-      // Back face (-Z)
-      0, 1,  0, 0,  1, 0,  1, 1,
-      // Top face (+Y)
-      0, 0,  0, 1,  1, 1,  1, 0,
-      // Bottom face (-Y)
-      0, 0,  1, 0,  1, 1,  0, 1,
-      // Right face (+X)
-      0, 1,  0, 0,  1, 0,  1, 1,
-      // Left face (-X)
-      1, 1,  0, 1,  0, 0,  1, 0,
+      // Front face (+Z) - inside circle, correctly oriented readable numbered texture
+      0, 1,  1, 1,  1, 0,  0, 0,
+      // Back face (-Z) - outside circle, correctly oriented readable numbered texture
+      1, 1,  1, 0,  0, 0,  0, 1,
+      // Top face (+Y) - plain matte white
+      0, 0,  0, 0,  0, 0,  0, 0,
+      // Bottom face (-Y) - plain matte white
+      0, 0,  0, 0,  0, 0,  0, 0,
+      // Right face (+X) - plain matte white
+      0, 0,  0, 0,  0, 0,  0, 0,
+      // Left face (-X) - plain matte white
+      0, 0,  0, 0,  0, 0,  0, 0,
     ];
 
     const indices = [
