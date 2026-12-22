@@ -1493,6 +1493,42 @@ window.addEventListener('DOMContentLoaded', () => {
   const sensorCanvas = document.getElementById('sensor-canvas');
   let sensorCtx = sensorCanvas ? sensorCanvas.getContext('2d') : null;
 
+  // Initialize ReverseCalculation view and processor
+  const ReverseCalcClass = (typeof window !== 'undefined' && window.ReverseCalculation)
+    ? window.ReverseCalculation
+    : (typeof require === 'function' ? require('./reverseCalculation.js') : null);
+
+  let reverseCalculationInstance = null;
+  if (ReverseCalcClass) {
+    const savedThreshold = getStorageValue('ground-threshold');
+    const initThreshold = (savedThreshold !== null && !isNaN(parseFloat(savedThreshold)))
+      ? parseFloat(savedThreshold)
+      : 80.0;
+
+    reverseCalculationInstance = new ReverseCalcClass({
+      width: spotlightNumHorizontal,
+      height: spotlightNumVertical,
+      fovDiagDeg: spotlightDiagonalFov,
+      thresholdMm: initThreshold,
+    });
+
+    reverseCalculationInstance.attachUI({
+      canvas: document.getElementById('reverse-calc-canvas'),
+      heightVal: document.getElementById('calc-height-val'),
+      tiltVal: document.getElementById('calc-tilt-val'),
+      rollVal: document.getElementById('calc-roll-val'),
+      posVal: document.getElementById('calc-pos-val'),
+      statusVal: document.getElementById('reverse-calc-status'),
+      statusBadge: document.getElementById('reverse-calc-status'),
+      inliersVal: document.getElementById('calc-inliers-val'),
+      diffDotsVal: document.getElementById('calc-diff-dots-val'),
+      calibrateBtn: document.getElementById('reverse-calc-calibrate-btn'),
+      renderGtCheckbox: document.getElementById('reverse-calc-render-gt'),
+      thresholdSlider: document.getElementById('reverse-calc-threshold'),
+      thresholdValueSpan: document.getElementById('reverse-calc-threshold-val'),
+    });
+  }
+
   if (sensorCanvas) {
     sensorCanvas.addEventListener('mousedown', (e) => e.stopPropagation());
     sensorCanvas.addEventListener('mouseup', (e) => e.stopPropagation());
@@ -1511,6 +1547,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const imgHeight = spotlightNumVertical;  // 32
     const imgData = sensorCtx.createImageData(imgWidth, imgHeight);
     const data = imgData.data;
+    const sensorDistancesMm = new Float32Array(imgWidth * imgHeight);
 
     const diagFovRad = (spotlightDiagonalFov * Math.PI) / 180;
     const halfDiagAngle = diagFovRad / 2;
@@ -1576,6 +1613,7 @@ window.addEventListener('DOMContentLoaded', () => {
         const V_world = [vx_w, vy_w, vz_w];
 
         const hitDist = getRaySceneHit(O_world, V_world, 11.0);
+        sensorDistancesMm[py * imgWidth + px] = hitDist * 1000.0;
 
         // Grayscale color mapping: white for <= 0.05m, black for >= 11.0m
         let val;
@@ -1598,6 +1636,10 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     sensorCtx.putImageData(imgData, 0, 0);
+
+    if (reverseCalculationInstance) {
+      reverseCalculationInstance.process(sensorDistancesMm);
+    }
   }
 
   function updateSpotlightBeams() {
@@ -2221,6 +2263,13 @@ window.addEventListener('DOMContentLoaded', () => {
     showMarkersCheckbox.addEventListener('change', (e) => {
       showRedMarkers = e.target.checked;
       saveStorageValue('show-markers', showRedMarkers);
+    });
+  }
+
+  const reverseCalcThresholdSlider = document.getElementById('reverse-calc-threshold');
+  if (reverseCalcThresholdSlider) {
+    reverseCalcThresholdSlider.addEventListener('input', (e) => {
+      saveStorageValue('ground-threshold', parseFloat(e.target.value));
     });
   }
 

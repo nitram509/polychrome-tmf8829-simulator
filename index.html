@@ -27,6 +27,56 @@
   <!-- Add your site or application content here -->
   <canvas id="glcanvas"></canvas>
   <canvas id="sensor-canvas" class="sensor-preview" width="48" height="32"></canvas>
+  <div id="reverse-calc-panel" class="reverse-calc-panel">
+    <div class="reverse-calc-header">
+      <span class="reverse-calc-title">ReverseCalculation</span>
+      <span id="reverse-calc-status" class="reverse-calc-status uncalibrated">Uncalibrated</span>
+    </div>
+    <div class="reverse-calc-canvas-wrapper">
+      <canvas id="reverse-calc-canvas" width="288" height="192"></canvas>
+    </div>
+    <div class="reverse-calc-details">
+      <div class="calc-row action-row">
+        <button id="reverse-calc-calibrate-btn" class="reverse-calc-calibrate-btn" title="Calculate sensor pose and store GroundTruth">Calibration</button>
+      </div>
+      <div class="calc-row">
+        <span class="calc-label">Heigh above ground:</span>
+        <span id="calc-height-val" class="calc-val">--</span>
+      </div>
+      <div class="calc-row">
+        <span class="calc-label">Tilt:</span>
+        <span id="calc-tilt-val" class="calc-val">--</span>
+      </div>
+      <div class="calc-row">
+        <span class="calc-label">Roll:</span>
+        <span id="calc-roll-val" class="calc-val">--</span>
+      </div>
+      <div class="calc-row">
+        <span class="calc-label">Sensor 3D Pos:</span>
+        <span id="calc-pos-val" class="calc-val">--</span>
+      </div>
+      <div class="calc-row">
+        <span class="calc-label">Ground Inliers:</span>
+        <span id="calc-inliers-val" class="calc-val">--</span>
+      </div>
+      <div class="calc-row">
+        <span class="calc-label">Moved / Active Dots:</span>
+        <span id="calc-diff-dots-val" class="calc-val">0</span>
+      </div>
+      <div class="calc-row threshold-row">
+        <div class="control-row">
+          <label for="reverse-calc-threshold">Ground Threshold</label>
+          <span id="reverse-calc-threshold-val">80 mm</span>
+        </div>
+        <input type="range" id="reverse-calc-threshold" min="10" max="300" step="5" value="80">
+      </div>
+      <div class="calc-row checkbox-row">
+        <label for="reverse-calc-render-gt">Render GroundTruth</label>
+        <input type="checkbox" id="reverse-calc-render-gt">
+      </div>
+    </div>
+    <div id="reverse-calc-resize-handle" class="reverse-calc-resize-handle" title="Drag to resize"></div>
+  </div>
   <div id="controls-panel" class="controls-panel">
     <div class="control-group">
       <div class="control-row">
@@ -118,6 +168,7 @@
       </div>
     </div>
   </div>
+  <script src="js/reverseCalculation.js"></script>
   <script src="js/app.js"></script>
 
 </body>
