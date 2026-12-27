@@ -26,7 +26,16 @@
 
   <!-- Add your site or application content here -->
   <canvas id="glcanvas"></canvas>
-  <canvas id="sensor-canvas" class="sensor-preview" width="48" height="32"></canvas>
+  <div id="sensor-data-panel" class="sensor-data-panel">
+    <div class="sensor-data-header">
+      <span class="sensor-data-title">Sensor Data</span>
+      <button id="sensor-data-close-btn" class="sensor-data-close-btn" title="Hide Sensor Data">✕</button>
+    </div>
+    <canvas id="sensor-canvas" class="sensor-preview" width="48" height="32"></canvas>
+  </div>
+  <button id="sensor-data-show-btn" class="sensor-data-show-btn" style="display: none;" title="Show Sensor Data">
+    <span>⊞ Show Sensor Data</span>
+  </button>
   <div id="reverse-calc-panel" class="reverse-calc-panel">
     <div class="reverse-calc-header">
       <span class="reverse-calc-title">ReverseCalculation</span>
@@ -154,6 +163,12 @@
         <span id="human2-height-value">1.70 m</span>
       </div>
       <input type="range" id="human2-height" min="1.3" max="2" step="0.01" value="1.7">
+    </div>
+    <div class="control-group">
+      <div class="control-row">
+        <label for="show-sensor-data">Show Sensor Data</label>
+        <input type="checkbox" id="show-sensor-data" checked>
+      </div>
     </div>
     <div class="control-group">
       <div class="control-row">

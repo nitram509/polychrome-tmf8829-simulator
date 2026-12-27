@@ -1374,6 +1374,12 @@ window.addEventListener('DOMContentLoaded', () => {
     showRedMarkers = savedShowMarkers === 'true';
   }
 
+  let showSensorData = true;
+  const savedShowSensorData = getStorageValue('show-sensor-data');
+  if (savedShowSensorData !== null) {
+    showSensorData = savedShowSensorData === 'true';
+  }
+
   function updateSensorPosition() {
     const poleRad = (spotlightRotationDeg * Math.PI) / 180;
     sensorPosX = Math.sin(poleRad) * sensorDistance;
@@ -1528,6 +1534,54 @@ window.addEventListener('DOMContentLoaded', () => {
       thresholdValueSpan: document.getElementById('reverse-calc-threshold-val'),
     });
   }
+
+  function setSensorDataVisibility(visible) {
+    showSensorData = !!visible;
+    saveStorageValue('show-sensor-data', showSensorData);
+
+    const panel = document.getElementById('sensor-data-panel');
+    const showBtn = document.getElementById('sensor-data-show-btn');
+    const checkbox = document.getElementById('show-sensor-data');
+
+    if (panel) {
+      panel.style.display = showSensorData ? 'flex' : 'none';
+    }
+    if (showBtn) {
+      showBtn.style.display = showSensorData ? 'none' : 'flex';
+    }
+    if (checkbox) {
+      checkbox.checked = showSensorData;
+    }
+    if (document.body) {
+      document.body.classList.toggle('sensor-hidden', !showSensorData);
+    }
+  }
+
+  const sensorPanel = document.getElementById('sensor-data-panel');
+  if (sensorPanel) {
+    ['mousedown', 'mouseup', 'mousemove', 'pointerdown', 'touchstart', 'touchmove', 'wheel', 'contextmenu'].forEach((evt) => {
+      sensorPanel.addEventListener(evt, (e) => e.stopPropagation());
+    });
+  }
+
+  const sensorCloseBtn = document.getElementById('sensor-data-close-btn');
+  if (sensorCloseBtn) {
+    sensorCloseBtn.addEventListener('click', () => {
+      setSensorDataVisibility(false);
+    });
+  }
+
+  const sensorShowBtn = document.getElementById('sensor-data-show-btn');
+  if (sensorShowBtn) {
+    ['mousedown', 'mouseup', 'mousemove', 'pointerdown', 'touchstart', 'touchmove', 'wheel', 'contextmenu'].forEach((evt) => {
+      sensorShowBtn.addEventListener(evt, (e) => e.stopPropagation());
+    });
+    sensorShowBtn.addEventListener('click', () => {
+      setSensorDataVisibility(true);
+    });
+  }
+
+  setSensorDataVisibility(showSensorData);
 
   if (sensorCanvas) {
     sensorCanvas.addEventListener('mousedown', (e) => e.stopPropagation());
@@ -2245,6 +2299,14 @@ window.addEventListener('DOMContentLoaded', () => {
       human2Height = val;
       saveStorageValue('human2-height', val);
       updateSpotlightBeams();
+    });
+  }
+
+  const showSensorDataCheckbox = document.getElementById('show-sensor-data');
+  if (showSensorDataCheckbox) {
+    showSensorDataCheckbox.checked = showSensorData;
+    showSensorDataCheckbox.addEventListener('change', (e) => {
+      setSensorDataVisibility(e.target.checked);
     });
   }
 
